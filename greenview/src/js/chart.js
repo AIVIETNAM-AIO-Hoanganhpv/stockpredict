@@ -245,7 +245,7 @@
       });
       C.updateIndicatorData();
       // chiều cao khung chỉ báo
-      const ps = C.api.panes(); ps.forEach((p, i) => p.setStretchFactor(i === 0 ? 3 : 1));
+      const ps = C.api.panes(); ps.forEach((p, i) => p.setStretchFactor(i === 0 ? Math.max(3, (ps.length - 1) * 1.5) : 1));   // nhiều khung chỉ báo vẫn giữ biểu đồ giá ≥ 60%
       C.updateMarkers();
       App.ui.legend(C.hover);
       requestAnimationFrame(() => requestAnimationFrame(() => App.ui.legend(C.hover)));

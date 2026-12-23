@@ -50,6 +50,9 @@ window.App = window.App || {};
     if (v == null || isNaN(v)) return '–';
     const a = Math.abs(v);
     let d = a >= 1000 ? 2 : a >= 1 ? 2 : a >= 0.01 ? 4 : 8;
+    // giá forex/coin nhỏ (EURUSD 1,07770): con số gần giá hiện tại thì lấy 5 số lẻ; chỉ báo (Sto, ADX…) giữ như cũ
+    const D = App.chart && App.chart.D, ref = D && D.n ? D.c[D.n - 1] : null;
+    if (ref && ref < 50 && a > ref * 0.5 && a < ref * 2) d = 5;
     if (a >= 100000) d = 0;
     return v.toLocaleString('vi-VN', { minimumFractionDigits: d, maximumFractionDigits: d });
   };

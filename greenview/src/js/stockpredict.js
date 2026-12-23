@@ -53,9 +53,10 @@
     normalize: s => s.toUpperCase().replace(/[^A-Z0-9]/g, ''),
     async fetchBars(sym, tf, beforeTime, fresh) {
       if (beforeTime) return [];
-      if (tf === '1h' || tf === '4h') {   // khung giờ: chỉ có khi được nhúng sẵn (bars_1h – trang xem trên điện thoại)
-        const g = SP.goi[sym]; if (!g || !g.bars_1h) throw new Error(`Chưa có dữ liệu khung giờ cho ${sym} – chỉ Coin/Forex nhúng sẵn mới có 1g/4g`);
-        const h = g.bars_1h.map(b => ({ ...b })); return tf === '4h' ? App.aggregate(h, 14400) : h;
+      if (tf === '1h' || tf === '4h') {   // khung giờ: chỉ có khi được nhúng sẵn (bars_1h / bars_4h – trang xem trên điện thoại)
+        const g = SP.goi[sym]; if (!g || !(g.bars_1h || g.bars_4h)) throw new Error(`Chưa có dữ liệu khung giờ cho ${sym} – chỉ Coin/Forex nhúng sẵn mới có 1g/4g`);
+        if (tf === '4h' && g.bars_4h) return g.bars_4h.map(b => ({ ...b }));
+        const h = (g.bars_1h || []).map(b => ({ ...b })); return tf === '4h' ? App.aggregate(h, 14400) : h;
       }
       const d = (await daily(sym, fresh)).map(b => ({ ...b }));
       return tf === '1W' ? App.aggregate(d, 604800) : tf === '1M' ? App.aggregateMonth(d) : d;
@@ -864,7 +865,7 @@
       }
       hn.dong = [dong1(1, L), dong1(-1, Sh)];
       hn.gon = hn.dong.map(t => t.replace('BUY ', 'B: ').replace('SELL ', 'S: ').replace(/ · /g, ' ').replace('Tín hiệu', 'TH').replace('MA200', 'MA').replace('Ngày', 'N').replace('Tuần', 'T').replace('Tháng', 'Th'));
-      const veHomNay = (g, X) => { veLenh(g, X, D, trades); const w = Math.min(X.W - 20, 430), x0 = 10, y0 = X.H - 100;
+      const veHomNay = (g, X) => { veLenh(g, X, D, trades); const w = Math.min(X.W - 20, 430), x0 = 10, y0 = Math.max(4, X.H - 100);
         g.fillStyle = 'rgba(19,23,34,0.88)'; g.fillRect(x0, y0, w, 92); g.fillStyle = hn.mau; g.fillRect(x0, y0, 4, 92);
         g.textAlign = 'left'; g.textBaseline = 'top'; g.font = 'bold 12px sans-serif'; g.fillStyle = hn.mau; g.fillText('HÔM NAY: ' + hn.tieuDe, x0 + 10, y0 + 6);
         g.font = '11px sans-serif'; g.fillStyle = '#d1d4dc'; g.fillText(hn.them, x0 + 10, y0 + 24);

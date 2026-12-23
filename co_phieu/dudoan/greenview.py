@@ -120,8 +120,8 @@ def tin_hieu_qua_khu(ma: str, df: pd.DataFrame, so_phien: int = 500, buoc: int =
 def nen(df: pd.DataFrame) -> list[dict]:
     """Nến dạng GreenView: time = giây (đầu ngày, UTC), giá giữ nguyên đơn vị của nguồn."""
     df = df.dropna(subset=["open", "high", "low", "close"])
-    return [{"time": int(t.timestamp()), "open": _so(r.open, 4), "high": _so(r.high, 4), "low": _so(r.low, 4),
-             "close": _so(r.close, 4), "volume": _so(r.volume, 0) or 0}
+    return [{"time": int(t.timestamp()), "open": _so(r.open, 6), "high": _so(r.high, 6), "low": _so(r.low, 6),
+             "close": _so(r.close, 6), "volume": _so(r.volume, 0) or 0}
             for t, r in zip(df.index, df.itertuples(index=False))]
 
 
