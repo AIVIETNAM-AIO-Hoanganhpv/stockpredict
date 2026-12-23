@@ -24,7 +24,7 @@ dungFibo = input.bool(false, "Dùng Fibonacci thay cho 3R (chưa kiểm định)
 heSoR    = input.float(3.0, "Chốt lời = k × rủi ro (đã kiểm định: 3)", minval=0.5, step=0.5, group=grpR)
 giuToiDa = input.int(60, "Giữ tối đa (nến) – đã kiểm định: 60", minval=1, group=grpR)
 thoatNgang = input.bool(false, "Thoát lệnh khi điểm về vùng Đi ngang", group=grpR)
-tuNgay   = input.time(timestamp(2018, 1, 1, 0, 0), "Backtest từ ngày", group=grpR)
+tuNgay   = input.time(timestamp("2018-01-01T00:00:00"), "Backtest từ ngày", group=grpR)
 
 grpD = "Tín hiệu bán ở đỉnh"
 dungDinh     = input.bool(true, "Phát hiện đỉnh", group=grpD)

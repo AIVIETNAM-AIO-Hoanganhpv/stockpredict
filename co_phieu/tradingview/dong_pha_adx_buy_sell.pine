@@ -21,11 +21,11 @@ strategy("Đồng pha + ADX – BUY & SELL", shorttitle="DongPhaADX", overlay=tr
 grpS = "Chiến lược"
 huong     = input.string("BUY và SELL", "Hướng", options=["BUY và SELL", "Chỉ BUY", "Chỉ SELL"], group=grpS)
 haiKhung  = input.bool(false, "Đồng pha 2 khung (bỏ khung lớn nhất)", group=grpS)
-adxMin    = input.float(25, "ADX khung lớn kế tiếp tối thiểu (0 = tắt)", minval=0, group=grpS)
+adxMin    = input.float(25.0, "ADX khung lớn kế tiếp tối thiểu (0 = tắt)", minval=0, group=grpS)
 locMA     = input.bool(true, "Lọc MA200 ngày", group=grpS)
 haiSto    = input.bool(false, "Xu hướng cần cả Sto 8-5-3 và 13-13-5", group=grpS)
 chiMS     = input.bool(false, "Chỉ vào theo MACD+Sto (bỏ MA5/10)", group=grpS)
-tuNgay    = input.time(timestamp(2015, 1, 1, 0, 0), "Backtest từ ngày", group=grpS)
+tuNgay    = input.time(timestamp("2015-01-01T00:00:00"), "Backtest từ ngày", group=grpS)
 
 grpR = "Khối lượng"
 ruiRo     = input.float(1.0, "Rủi ro mỗi lệnh (% vốn)", minval=0.1, step=0.1, group=grpR)
@@ -36,7 +36,7 @@ mucFibo   = input.string("Tự động", "Mức Fibo", options=["Tự động", 
 tpMinR    = input.float(1.0, "TP phải xa ít nhất k × R", minval=0, step=0.25, group=grpT)
 ictTim    = input.int(300, "ICT: số nến tìm đỉnh/đáy chưa bị quét", minval=20, maxval=900, group=grpT)
 ictSD     = input.float(1.0, "ICT: hết thanh khoản → chiếu SD −x (0 = tắt)", minval=0, step=0.5, group=grpT)
-chotPhan  = input.float(0, "Chốt từng phần ở TP1 (% khối lượng, 0 = tắt)", minval=0, maxval=90, step=10, group=grpT)
+chotPhan  = input.float(0.0, "Chốt từng phần ở TP1 (% khối lượng, 0 = tắt)", minval=0, maxval=90, step=10, group=grpT)
 tp1R      = input.float(1.0, "TP1 = giá vào + k × R (chốt xong dời SL hoà vốn)", minval=0.25, step=0.25, group=grpT)
 veBang    = input.bool(true, "Hiện bảng điều kiện", group=grpT)
 
