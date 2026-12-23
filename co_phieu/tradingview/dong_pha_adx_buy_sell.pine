@@ -240,6 +240,10 @@ chungS = na(lech) or lech < 0
 // tín hiệu khung biểu đồ
 [m1L, m2L, bnL] = macdSto(open, high, low, close)
 [m1S, m2S, bnS] = macdSto(-open, -low, -high, -close)
+atr14 = ta.rma(ta.tr(true), 14)
+tolIct = 0.1 * ta.sma(high - low, 14)
+cat5L = catMA(close)
+cat5S = catMA(-close)
 tinL = close > open and (m1L or m2L or (not chiMS and cat5L))
 tinS = close < open and (m1S or m2S or (not chiMS and cat5S))
 vaoL = upL and u1L and u2L and tinL and adxL and chungL
@@ -250,10 +254,6 @@ vaoS = upS and u1S and u2S and tinS and adxS and chungS
 moiNenLon = ta.change(time(tf1)) != 0
 banL = moiNenLon and banL1[1]
 banS = moiNenLon and banS1[1]
-atr14 = ta.rma(ta.tr(true), 14)
-tolIct = 0.1 * ta.sma(high - low, 14)
-cat5L = catMA(close)
-cat5S = catMA(-close)
 // đỉnh/đáy kỳ trước cho ICT: khung < 1N → ngày trước; 1N → tuần & tháng trước; 1T → tháng trước
 kyA = k0 < 3 ? "D" : k0 == 3 ? "W" : "M"
 kyB = k0 == 3 ? "M" : ""
