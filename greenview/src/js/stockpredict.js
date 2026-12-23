@@ -828,7 +828,7 @@
       let cash = cap0, pos = null, cho = null, peak = cap0, mdd = 0;
       const dong = (i, px, why) => { const pnl = pos.s * (px - pos.ep) * pos.q - (pos.ep + px) * pos.q * phi; cash += pnl;
         trades.push({ side: pos.s > 0 ? 'Mua' : 'Bán', ei: pos.ei, xi: i, ep: pos.ep, xp: px, pnl, pct: pos.s * (px / pos.ep - 1) * 100 - 2 * phi * 100, why });
-        mk.push({ i, pos: pos.s > 0 ? 'aboveBar' : 'belowBar', shape: pos.s > 0 ? 'arrowDown' : 'arrowUp', color: why === 'Cắt lỗ' ? '#f23645' : '#ff9800', text: why === 'Cắt lỗ' ? 'Cắt lỗ' : 'Đóng ' + (pos.s > 0 ? 'BUY' : 'SELL') }); pos = null; };
+        if (why !== 'Đang mở') mk.push({ i, pos: pos.s > 0 ? 'aboveBar' : 'belowBar', shape: pos.s > 0 ? 'arrowDown' : 'arrowUp', color: why === 'Cắt lỗ' ? '#f23645' : '#ff9800', text: why === 'Cắt lỗ' ? 'Cắt lỗ' : 'Đóng ' + (pos.s > 0 ? 'BUY' : 'SELL') }); pos = null; };
       for (let i = 0; i < n; i++) {
         const o = D.o[i];
         if (cho && cho.k === 'dong' && pos) dong(i, o, cho.why);
