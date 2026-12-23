@@ -322,9 +322,26 @@ def tai(ma: str, khung: str) -> pd.DataFrame:
     return _CACHE[key][1]
 
 
+NGUON: dict = {}         # (mã, khung) -> nguồn đã dùng ("MT5", "Yahoo", "Vietcap"…)
+
+
+def nguon(ma: str, khung: str = "D") -> str:
+    """Nguồn giá đã dùng cho mã (để ghi trên giao diện / tin báo)."""
+    return NGUON.get((phan_loai(ma)[1], khung), "")
+
+
 def _tai(ma: str, khung: str) -> pd.DataFrame:
     loai, ma = phan_loai(ma)
     loi = []
+    if loai == "fx":                      # forex / vàng / coin: ưu tiên MT5 trên máy Windows (đúng giá sàn của bạn)
+        from . import mt5
+        if mt5.co_mt5():
+            try:
+                df = mt5.tai(ma, khung)
+                NGUON[(ma, khung)] = "MT5"
+                return df
+            except Exception as e:
+                loi.append(f"MT5: {e}")
     if loai == "vn":
         try:
             return _vci(ma, khung)
@@ -342,7 +359,9 @@ def _tai(ma: str, khung: str) -> pd.DataFrame:
         if ma in CHI_SO_VN and ma != "VN30":
             raise RuntimeError(f"Không tải được chỉ số {ma}: " + " | ".join(loi))
     try:
-        return _yahoo(yahoo_symbol(loai, ma), khung)
+        df = _yahoo(yahoo_symbol(loai, ma), khung)
+        NGUON[(ma, khung)] = "Yahoo"
+        return df
     except Exception as e:
         loi.append(str(e))
     raise RuntimeError(f"Không tải được {ma} khung {khung}: " + " | ".join(loi))

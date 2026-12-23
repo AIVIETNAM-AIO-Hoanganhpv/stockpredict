@@ -33,6 +33,15 @@ CANH_BAO = ("⚠ Chỉ để tham khảo: kiểm định chưa thấy lợi th�
             "VN có lợi thế (+11%/năm 2000–2026).")
 
 
+def webhook() -> str:
+    """Địa chỉ webhook: biến môi trường DISCORD_WEBHOOK_URL (GitHub) hoặc file co_phieu/discord_webhook.txt (máy nhà)."""
+    u = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+    f = GOC / "discord_webhook.txt"
+    if not u and f.exists():
+        u = f.read_text(encoding="utf-8").strip()
+    return u if u.startswith("https://") else ""
+
+
 def gui(url: str, noi_dung: str) -> None:
     """Gửi 1 tin (Discord giới hạn 2000 ký tự → tự chia)."""
     phan, cur = [], ""
@@ -107,7 +116,7 @@ def tom_tat(fx: list[dict], ck: dict) -> str:
 
 
 def chay(gui_that: bool = True, khung=None) -> list[str]:
-    url = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+    url = webhook()
     tt = json.loads(FILE_TT.read_text(encoding="utf-8")) if FILE_TT.exists() else {}
     tin = []
     # 1) Forex / vàng / coin
@@ -152,7 +161,10 @@ def chay(gui_that: bool = True, khung=None) -> list[str]:
         tin.append(tom_tat(kq["ds"], ck))
         tt["tom_tat"] = bay_gio.strftime("%Y-%m-%d")
     if tin and url and gui_that:
-        gui(url, "\n\n".join(tin) + ("" if any(CANH_BAO in t for t in tin) else "\n\n" + CANH_BAO))
+        from dudoan import du_lieu
+        nguon = "MT5" if any(v == "MT5" for v in du_lieu.NGUON.values()) else "GitHub · Yahoo"
+        gui(url, f"_[{nguon}]_\n" + "\n\n".join(tin)
+            + ("" if any(CANH_BAO in t for t in tin) else "\n\n" + CANH_BAO))
     FILE_TT.write_text(json.dumps(tt, ensure_ascii=False, indent=1), encoding="utf-8")
     return tin
 
@@ -163,12 +175,12 @@ if __name__ == "__main__":
     ap.add_argument("--thu", action="store_true", help="gửi 1 tin thử để kiểm tra webhook")
     a = ap.parse_args()
     if a.thu:
-        u = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+        u = webhook()
         if not u:
-            sys.exit("Chưa có DISCORD_WEBHOOK_URL")
+            sys.exit("Chưa có webhook: đặt DISCORD_WEBHOOK_URL hoặc dán URL vào co_phieu/discord_webhook.txt")
         gui(u, "✅ StockPredict đã kết nối Discord.")
         sys.exit(0)
     for t in chay(gui_that=not a.khong_gui):
         print(t, "\n")
-    if not os.environ.get("DISCORD_WEBHOOK_URL"):
-        print("(Chưa có DISCORD_WEBHOOK_URL → không gửi Discord)")
+    if not webhook():
+        print("(Chưa có webhook Discord → không gửi)")

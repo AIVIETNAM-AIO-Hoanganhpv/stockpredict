@@ -6,7 +6,7 @@ Trình duyệt bị chặn khi gọi thẳng API giá Vietcap → chương trìn
 Cách chạy:  bấm đúp chay_greenview.bat   (hoặc:  py chay_greenview.py)
 Đường dẫn máy chủ:
   /                         GreenView (nguồn "StockPredict (giá VN)" + chỉ báo khuyến nghị)
-  /api/gia?ma=FPT[&n=3]     giá ngày {ma, bars}
+  /api/gia?ma=FPT[&n=3][&khung=1H]  nến {ma, bars} (khung 15m/1H/4H: forex/vàng/coin, MT5 nếu có)
   /api/khuyen_nghi?ma=FPT   kế hoạch hiện tại + các lần báo Mua trong quá khứ
 """
 import json
@@ -29,9 +29,12 @@ HAN_KN = 1800           # giây
 _KHOA = threading.Lock()
 
 
-def gia(ma: str, n: int | None = None) -> dict:
-    df = du_lieu.tai(ma, "D").iloc[-(n or 1500):]     # du_lieu tự lưu tạm 5 phút
-    return {"ma": ma, "bars": G.nen(df), "luc": time.strftime("%d/%m/%Y %H:%M")}
+def gia(ma: str, n: int | None = None, khung: str = "D") -> dict:
+    """Nến của mã; khung 15m/1H/4H chỉ cho forex/vàng/coin (MT5 nếu có, không thì Yahoo)."""
+    khung = khung if khung in ("15m", "1H", "4H", "D") else "D"
+    df = du_lieu.tai(ma, khung).iloc[-(n or (1500 if khung == "D" else 5000)):]     # du_lieu tự lưu tạm 5 phút
+    return {"ma": ma, "khung": khung, "bars": G.nen(df), "luc": time.strftime("%d/%m/%Y %H:%M"),
+            "nguon": du_lieu.nguon(ma, khung)}
 
 
 def khuyen_nghi(ma: str) -> dict:
@@ -69,7 +72,7 @@ class XuLy(BaseHTTPRequestHandler):
                 if not ma:
                     return self._json({"loi": "Thiếu mã"}, 400)
                 n = int(q["n"]) if q.get("n", "").isdigit() else None
-                self._json(gia(ma, n))
+                self._json(gia(ma, n, q.get("khung", "D")))
             elif u.path == "/api/khuyen_nghi":
                 if not ma:
                     return self._json({"loi": "Thiếu mã"}, 400)

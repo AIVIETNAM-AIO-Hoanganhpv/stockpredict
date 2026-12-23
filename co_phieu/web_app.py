@@ -1186,7 +1186,8 @@ def the_forex(kq):
 def fx_ls_khung(ma: str, khung: str, von: float, rr: float) -> dict:
     kq = FL.tin_hieu(ma, khung, von=von, rui_ro_pct=rr)
     hn = dict(kq["hom_nay"])
-    return {"hom_nay": hn, "lenh": kq["lenh"][-5:], "lai_pct": kq["lai_pct"], "so_lenh": len(kq["lenh"])}
+    return {"hom_nay": hn, "lenh": kq["lenh"][-5:], "lai_pct": kq["lai_pct"], "so_lenh": len(kq["lenh"]),
+            "nguon": du_lieu.nguon(ma, khung)}
 
 
 def _dong_fx(ma, khung, hn, cuoi=None, ts_=None):
@@ -1206,15 +1207,21 @@ def the_fx_ls(ma: str):
     """BUY / SELL hôm nay theo chiến lược đồng pha + ADX (giống GreenView 'Coin/Forex — BUY & SELL')."""
     st.markdown("##### 🎯 BUY / SELL hôm nay – đồng pha + ADX (giống GreenView)")
     ts_ = FX.thong_so(ma)
-    bang = []
+    bang, nguon = [], set()
     with st.spinner("Đang tính từng khung…"):
         for k in ["15m", "1H", "4H", "D", "W"]:
             try:
                 r = fx_ls_khung(ma, k, fx_von, fx_rr)
+                nguon.add(r.get("nguon") or "?")
                 bang.append(_dong_fx(ma, k, r["hom_nay"], r["lenh"][-1] if r["lenh"] else None, ts_))
             except Exception as e:
                 bang.append({"Mã": ma, "Khung": FL.TEN_KHUNG.get(k, k), "Hôm nay": f"Lỗi: {str(e)[:60]}"})
     st.dataframe(pd.DataFrame(bang).drop(columns=["Mã"]), hide_index=True, width="stretch")
+    if "MT5" in nguon:
+        st.success("Giá lấy từ MT5 của bạn (đúng giá sàn).")
+    else:
+        st.caption("Nguồn giá: " + ", ".join(sorted(nguon)) + " · Muốn dùng giá MT5: chạy app trên máy Windows có MT5 "
+                   "(cai_mt5.bat).")
     st.caption("BUY khi khung đó + 2 khung lớn hơn cùng TĂNG (≥ 2/3: đỉnh/đáy cao dần, MACD > tín hiệu, Sto 13-13-5 "
                "%K > %D), ADX khung lớn kế tiếp ≥ 25 với DI+ > DI−, giá trên MA200 ngày, nến tăng + MACD+Sto Mua1/Mua2 "
                "hoặc MA5 cắt lên MA10. SELL ngược lại. SL ở đáy/đỉnh gần nhất (tối đa 3 ATR); thoát khi khung lớn kế "

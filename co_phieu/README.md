@@ -282,3 +282,24 @@ Chỉ 27–33% số mã thắng mua & giữ. Vàng, BTC, cổ phiếu Mỹ: khô
 Chọn mã theo kết quả nửa đầu lịch sử KHÔNG giúp nửa sau (tương quan −0,3…+0,1) → "mã hợp công thức" chỉ là may.
 Trong app: tra cứu mã → "📊 Backtest các công thức trên chính mã này". GreenView: chiến lược "Khoá học — Công thức 2 đường MA"
 và "Khoá học — MACD + Sto" (Chỉ báo › StockPredict) vẽ từng lệnh + bảng Kiểm tra chiến lược.
+
+## Giá từ MT5 (forex / vàng / coin) – chỉ trên máy Windows
+
+1. Mở MT5, đăng nhập tài khoản.
+2. Bấm đúp `co_phieu/cai_mt5.bat`: cài thư viện `MetaTrader5` và kiểm tra kết nối, in ra tên mã tìm được
+   (EURUSD → EURUSD.m, XAUUSD → GOLD…). Dò sai thì ghi tay vào `co_phieu/mt5_ma.json`, ví dụ `{"XAUUSD": "GOLD.i"}`.
+3. Từ đó `run_web.bat`, `run.bat`, `chay_greenview.bat` tự lấy giá forex/vàng/coin từ MT5 (đủ khung 15m → tuần);
+   MT5 tắt thì tự dùng Yahoo. Web app ghi rõ "Giá lấy từ MT5".
+
+Bản web online (Streamlit Cloud) và GitHub Actions chạy trên Linux nên KHÔNG dùng được MT5 (vẫn dùng Yahoo).
+
+## Báo tín hiệu về Discord
+
+- **Trên GitHub (mỗi giờ, giá Yahoo):** Discord → Cài đặt kênh → Tích hợp → Webhook → Sao chép URL. GitHub repo →
+  Settings → Secrets and variables → Actions → New repository secret: tên `DISCORD_WEBHOOK_URL`, giá trị là URL.
+  Workflow `.github/workflows/bao_discord.yml` chạy phút 11 mỗi giờ (chạy tay: Actions → Báo tín hiệu Discord → Run workflow).
+- **Trên máy Windows (giá MT5):** tạo file `co_phieu/discord_webhook.txt` chứa URL webhook, rồi bấm đúp
+  `co_phieu/cai_lich_discord.bat` (tạo lịch Task Scheduler chạy mỗi giờ + gửi 1 tin thử). Máy phải bật và MT5 phải mở.
+  Tin gửi từ máy ghi `[MT5]`, từ GitHub ghi `[GitHub · Yahoo]`; chạy cả hai có thể nhận tin trùng (giá 2 nguồn lệch nhỏ).
+- Báo: lệnh BUY/SELL mới hoặc đóng lệnh (forex/vàng/coin, khung 1H/4H/D/W), pha thị trường VN đổi, tín hiệu LEVEL 1
+  cổ phiếu VN (tuần/tháng), tóm tắt mỗi ngày sau 16h30. Không bao giờ đưa URL webhook lên GitHub (file đã nằm trong .gitignore).

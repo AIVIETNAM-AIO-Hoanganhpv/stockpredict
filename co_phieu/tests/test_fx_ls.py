@@ -84,3 +84,43 @@ def test_tin_discord(tmp_path, monkeypatch):
     assert any("BUY USDCHF" in x for x in B.chay(gui_that=False))
     (tmp_path / "chu_ky.json").write_text(json.dumps({"pha": "Giảm", "nen_cam_co_phieu": False, "level1": []}))
     assert any("pha XẤU" in x for x in B.chay(gui_that=False))
+
+
+def test_mt5_gia_lap(monkeypatch):
+    """MT5 giả: tự dò tên mã có đuôi (EURUSD.m, GOLD), đổi giờ máy chủ sàn về UTC, du_lieu ưu tiên MT5 cho forex."""
+    import time as _t
+    import types
+    from dudoan import du_lieu, mt5 as M
+
+    gio = int(_t.time()) // 3600 * 3600
+    lech = 2 * 3600                                           # máy chủ UTC+2
+
+    class Sym:
+        def __init__(self, name):
+            self.name = name
+
+    ten_san = ["EURUSD.m", "GOLD", "BTCUSDT", "USDJPY.m"]
+    fake = types.SimpleNamespace(
+        TIMEFRAME_M15=15, TIMEFRAME_H1=16385, TIMEFRAME_H4=16388, TIMEFRAME_D1=16408, TIMEFRAME_W1=32769,
+        TIMEFRAME_MN1=49153, initialize=lambda: True, last_error=lambda: (0, ""),
+        symbol_info=lambda s: Sym(s) if s in ten_san else None, symbols_get=lambda: [Sym(s) for s in ten_san],
+        symbol_select=lambda s, b: True, symbol_info_tick=lambda s: types.SimpleNamespace(time=gio + lech + 60))
+
+    def rates(ten, tf, a, n):
+        t = np.arange(gio + lech - 199 * 3600, gio + lech + 1, 3600)
+        c = 1.1 + np.arange(len(t)) * 1e-4
+        return np.array(list(zip(t, c, c + 1e-4, c - 1e-4, c, np.ones(len(t)), np.zeros(len(t)), np.zeros(len(t)))),
+                        dtype=[("time", "i8"), ("open", "f8"), ("high", "f8"), ("low", "f8"), ("close", "f8"),
+                               ("tick_volume", "f8"), ("spread", "f8"), ("real_volume", "f8")])
+    fake.copy_rates_from_pos = rates
+    monkeypatch.setitem(sys.modules, "MetaTrader5", fake)
+    monkeypatch.delenv("STOCKPREDICT_KHONG_MT5", raising=False)
+    monkeypatch.setattr(M, "_TT", {"mt5": None, "loi": "", "ma": {}})
+    monkeypatch.setattr(M, "FILE_MA", Path("/khong/co/file.json"))
+    assert M.co_mt5()
+    assert M.ten_ma("EURUSD") == "EURUSD.m" and M.ten_ma("XAUUSD") == "GOLD" and M.ten_ma("BTCUSD") == "BTCUSDT"
+    df = M.tai("EURUSD", "1H")
+    assert int(df.index[-1].timestamp()) == gio                # đã trừ 2 giờ lệch
+    monkeypatch.setattr(du_lieu, "_CACHE", {})
+    d2 = du_lieu.tai("EURUSD", "1H")
+    assert len(d2) == 200 and du_lieu.nguon("EURUSD", "1H") == "MT5"

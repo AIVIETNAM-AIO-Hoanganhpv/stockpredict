@@ -47,14 +47,22 @@
   const sp = {
     label: 'StockPredict (giá VN)',
     short: 'SP',
-    tfs: ['1h', '4h', '1D', '1W', '1M'],
+    tfs: ['15m', '1h', '4h', '1D', '1W', '1M'],
     canLoadMore: false,
     hint: 'Giá cổ phiếu VN do công cụ dự đoán lấy hộ (Vietcap). VD: FPT, HPG, VCB, VNINDEX — giá theo đồng',
     normalize: s => s.toUpperCase().replace(/[^A-Z0-9]/g, ''),
     async fetchBars(sym, tf, beforeTime, fresh) {
       if (beforeTime) return [];
-      if (tf === '1h' || tf === '4h') {   // khung giờ: chỉ có khi được nhúng sẵn (bars_1h / bars_4h – trang xem trên điện thoại)
-        const g = SP.goi[sym]; if (!g || !(g.bars_1h || g.bars_4h)) throw new Error(`Chưa có dữ liệu khung giờ cho ${sym} – chỉ Coin/Forex nhúng sẵn mới có 1g/4g`);
+      if (tf === '15m' || tf === '1h' || tf === '4h') {   // khung giờ: máy chủ trên máy (MT5/Yahoo) hoặc dữ liệu nhúng sẵn
+        const g = SP.goi[sym];
+        if (hasApi()) {
+          const k = { '15m': '15m', '1h': '1H', '4h': '4H' }[tf];
+          const j = await App.fetchJSON(api('/api/gia?ma=' + encodeURIComponent(sym) + '&khung=' + k), { timeout: 60000 });
+          if (j.loi) throw new Error(j.loi);
+          if (j.nguon) App.toast(`${sym} ${tf}: giá từ ${j.nguon}`, 'ok', 2500);
+          return j.bars;
+        }
+        if (!g || !(g.bars_1h || g.bars_4h)) throw new Error(`Chưa có dữ liệu khung giờ cho ${sym} – chỉ Coin/Forex nhúng sẵn mới có 1g/4g`);
         if (tf === '4h' && g.bars_4h) return g.bars_4h.map(b => ({ ...b }));
         const h = (g.bars_1h || []).map(b => ({ ...b })); return tf === '4h' ? App.aggregate(h, 14400) : h;
       }
