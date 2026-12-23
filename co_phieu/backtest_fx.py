@@ -141,11 +141,12 @@ def bao_cao(df, ma, khung, kq, tk, von, ra: Path, ten_tp: str) -> Path:
     return f
 
 
-def chay(duong_dan, ma=None, khung=None, tp="fibo", ra="ket_qua_backtest", von=10_000, **kw):
+def chay(duong_dan, ma=None, khung=None, tp="fibo", ra="ket_qua_backtest", von=10_000, file_lon=None, **kw):
     df = doc_file(duong_dan)
     khung = khung or doan_khung(df)
     ma = (ma or Path(duong_dan).stem.split("_")[0]).upper()
-    kq = FL.mo_phong(df, khung, tp=tp, von=von, **kw)
+    lon = [doc_file(f) if f else None for f in (file_lon or [])]
+    kq = FL.mo_phong(df, khung, tp=tp, von=von, lon_ngoai=lon, **kw)
     tk = thong_ke(kq, von)
     f = bao_cao(df, ma, khung, kq, tk, von, Path(ra), {"fibo": "Fibonacci", "ict": "ICT", "khong": "không"}[tp])
     return kq, tk, f
@@ -159,8 +160,9 @@ if __name__ == "__main__":
     ap.add_argument("--tp", choices=["fibo", "ict", "khong"], default="fibo")
     ap.add_argument("--khung-tp", choices=["lenh", "lon"], default="lenh")
     ap.add_argument("--ra", default="ket_qua_backtest")
+    ap.add_argument("--file-lon", nargs="*", help="file khung lớn kế tiếp (và khung lớn nữa) nếu có lịch sử dài hơn")
     a = ap.parse_args()
-    kq, tk, f = chay(a.file, a.ma, a.khung, a.tp, a.ra, khung_tp=a.khung_tp)
+    kq, tk, f = chay(a.file, a.ma, a.khung, a.tp, a.ra, file_lon=a.file_lon, khung_tp=a.khung_tp)
     for k, v in tk.items():
         print(f"{k}: {v}")
     print("Báo cáo:", f)

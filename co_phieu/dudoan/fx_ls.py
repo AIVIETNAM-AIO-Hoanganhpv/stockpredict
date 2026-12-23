@@ -167,6 +167,19 @@ def _khung_lon(B, buoc):
     return {"B": L, "cuoi": cuoi}
 
 
+def _khung_lon_ngoai(B, df):
+    """Khung lớn từ dữ liệu riêng (VD file khung tháng dài hơn); cuoi = nến khung lệnh cuối cùng thuộc nến lớn."""
+    L = _bars(df)
+    cuoi = np.full(len(L["t"]), -1)
+    w = 0
+    for i in range(len(B["t"])):
+        while w + 1 < len(L["t"]) and L["t"][w + 1] <= B["t"][i]:
+            w += 1
+        if L["t"][w] <= B["t"][i]:
+            cuoi[w] = i
+    return {"B": L, "cuoi": cuoi}
+
+
 def _theo_nen(n, X, arr):
     """Giá trị của nến khung lớn ĐÃ XONG gần nhất tại từng nến khung lệnh (nến lớn cuối coi như chưa xong)."""
     out = [None] * n
@@ -275,7 +288,7 @@ def _day_gan_nhat(B, j, k=3, xa=60):
 def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool = True, hai_khung: bool = False,
              hai_sto: bool = False, chi_macd_sto: bool = False, rui_ro_pct: float = 1.0, phi_pct: float = 0.03,
              von: float = 10_000, huong: str = "ca_hai", tp: str = "khong", muc_fibo: float | None = None,
-             khung_tp: str = "lenh", tp_min_r: float = 1.0, ict_tim: int = 300) -> dict:
+             khung_tp: str = "lenh", tp_min_r: float = 1.0, ict_tim: int = 300, lon_ngoai: list | None = None) -> dict:
     """Chạy chiến lược trên nến khung `khung` (df đã là khung đó). Trả về lệnh quá khứ + trạng thái HÔM NAY.
 
     tp: "khong" | "fibo" | "ict" (giống bot MT5 co_phieu/mt5/DongPhaADX.mq5); muc_fibo None = tự động
@@ -287,6 +300,9 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
     if n < 60:
         raise ValueError("Chưa đủ nến")
     lon = [_khung_lon(D, b) for b in THANG[k0 + 1:k0 + 3]]
+    for q, dl in enumerate(lon_ngoai or []):            # khung lớn lấy từ file riêng (lịch sử dài hơn)
+        if dl is not None and q < len(lon):
+            lon[q] = _khung_lon_ngoai(D, dl)
     Dn = _dao_dau(D)
 
     def ben(Q):
