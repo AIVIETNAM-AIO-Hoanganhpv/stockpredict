@@ -141,8 +141,8 @@
    "luc": null
   },
   "XAUUSD|1H": {
-   "trang_thai": "ĐANG SELL",
-   "lenh": "SELL",
+   "trang_thai": "ĐỨNG NGOÀI",
+   "lenh": null,
    "luc": null
   },
   "XAUUSD|4H": {
@@ -241,9 +241,9 @@
    "luc": null
   },
   "XRPUSD|1H": {
-   "trang_thai": "ĐỨNG NGOÀI",
-   "lenh": null,
-   "luc": null
+   "trang_thai": "VÀO BUY",
+   "lenh": "BUY",
+   "luc": "2026-12-23 20:00:00"
   },
   "XRPUSD|4H": {
    "trang_thai": "ĐANG SELL",
