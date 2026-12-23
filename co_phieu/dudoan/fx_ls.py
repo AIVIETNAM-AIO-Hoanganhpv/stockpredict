@@ -1,0 +1,454 @@
+"""Coin / Forex / vàng – chiến lược ĐỒNG PHA + ADX, BUY & SELL đối xứng, mọi khung (15m, 1H, 4H, D, W).
+
+Bản Python của chiến lược GreenView `st_fx_ls` (greenview/src/js/stockpredict.js) – cùng luật, cùng cách tính
+chỉ báo (SMA/EMA/RMA kiểu TradingView), để web app, bảng tín hiệu và tin báo Discord ra cùng kết quả với biểu đồ.
+
+BUY khi: khung đang xem + 2 khung lớn kế tiếp cùng TĂNG (≥ 2/3: đỉnh/đáy cao dần, MACD > tín hiệu, Sto 13-13-5
+%K > %D); ADX(14) khung lớn kế tiếp ≥ 25 với DI+ > DI−; giá đóng cửa ngày trên MA200 ngày; nến tăng + MACD+Sto
+Mua1/Mua2 hoặc MA5 cắt lên MA10. SELL = đúng luật đó áp lên chuỗi giá ĐẢO DẤU. Cắt lỗ ở đáy/đỉnh gần nhất (tối đa
+3 ATR); thoát khi khung lớn kế tiếp có tín hiệu MACD+Sto ngược chiều hoặc giá cắt MA200 ngày ngược hướng.
+Kiểm định (co_phieu/nghien_cuu/ket_qua_fx_long_short.md): KHÔNG có lợi thế – chỉ để theo dõi.
+"""
+from __future__ import annotations
+
+import math
+import time
+
+import numpy as np
+import pandas as pd
+
+KHUNG_GIAY = {"15m": 900, "1H": 3600, "4H": 14400, "D": 86400, "W": 604800}
+THANG = [900, 3600, 14400, 86400, 604800, "M"]
+TEN_KHUNG = {"15m": "15 phút", "1H": "1 giờ", "4H": "4 giờ", "D": "Ngày", "W": "Tuần"}
+TEN_NGAN = ["15p", "1g", "4g", "Ngày", "Tuần", "Tháng"]
+NAN = float("nan")
+
+
+# ---------------- chỉ báo (giống ta.js) ----------------
+def _sma(s, n):
+    out = np.full(len(s), NAN)
+    tong, dem = 0.0, 0
+    for i, x in enumerate(s):
+        if not math.isnan(x):
+            tong += x
+            dem += 1
+        if i >= n:
+            y = s[i - n]
+            if not math.isnan(y):
+                tong -= y
+                dem -= 1
+        if i >= n - 1 and dem == n:
+            out[i] = tong / n
+    return out
+
+
+def _ema(s, n, alpha=None):
+    a = alpha or 2 / (n + 1)
+    out = np.full(len(s), NAN)
+    prev, seed, dem = NAN, 0.0, 0
+    for i, x in enumerate(s):
+        if math.isnan(x):
+            out[i] = prev
+            continue
+        if not math.isnan(prev):
+            prev = a * x + (1 - a) * prev
+            out[i] = prev
+            continue
+        seed += x
+        dem += 1
+        if dem == n:
+            prev = seed / n
+            out[i] = prev
+    return out
+
+
+def _rma(s, n):
+    return _ema(s, n, 1 / n)
+
+
+def _cao_nhat(s, n):
+    out = np.full(len(s), NAN)
+    for i in range(n - 1, len(s)):
+        out[i] = np.max(s[i - n + 1:i + 1])
+    return out
+
+
+def _thap_nhat(s, n):
+    out = np.full(len(s), NAN)
+    for i in range(n - 1, len(s)):
+        out[i] = np.min(s[i - n + 1:i + 1])
+    return out
+
+
+def _stoch(c, h, l, n):
+    hh, ll = _cao_nhat(h, n), _thap_nhat(l, n)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        r = 100 * (c - ll) / (hh - ll)
+    r[(hh - ll) == 0] = NAN
+    return r
+
+
+def _tr(B):
+    h, l, c = B["h"], B["l"], B["c"]
+    out = h - l
+    if len(c) > 1:
+        out[1:] = np.maximum.reduce([h[1:] - l[1:], np.abs(h[1:] - c[:-1]), np.abs(l[1:] - c[:-1])])
+    return out
+
+
+def _atr(B, n=14):
+    return _rma(_tr(B), n)
+
+
+def _dmi(B, n=14, smooth=14):
+    h, l = B["h"], B["l"]
+    N = len(h)
+    pdm, mdm = np.full(N, NAN), np.full(N, NAN)
+    for i in range(1, N):
+        up, dn = h[i] - h[i - 1], l[i - 1] - l[i]
+        pdm[i] = up if (up > dn and up > 0) else 0.0
+        mdm[i] = dn if (dn > up and dn > 0) else 0.0
+    tr = _tr(B).astype(float)
+    if N:
+        tr[0] = NAN
+    tr = _rma(tr, n)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        plus, minus = 100 * _rma(pdm, n) / tr, 100 * _rma(mdm, n) / tr
+        s = plus + minus
+        dx = np.where(s == 0, 0.0, 100 * np.abs(plus - minus) / s)
+    return {"adx": _rma(dx, smooth or n), "plus": plus, "minus": minus}
+
+
+def _gt(a, b):
+    """a > b, NaN → False (giống JS)."""
+    return bool((not math.isnan(a)) and (not math.isnan(b)) and a > b)
+
+
+# ---------------- nến ----------------
+def _bars(df: pd.DataFrame) -> dict:
+    df = df.dropna(subset=["open", "high", "low", "close"])
+    return {"t": np.array([int(pd.Timestamp(x).timestamp()) for x in df.index], dtype=np.int64),
+            "o": df["open"].to_numpy(float), "h": df["high"].to_numpy(float),
+            "l": df["low"].to_numpy(float), "c": df["close"].to_numpy(float)}
+
+
+def _dao_dau(B):
+    return {"t": B["t"], "o": -B["o"], "h": -B["l"], "l": -B["h"], "c": -B["c"]}
+
+
+def _gop(B, buoc):
+    t = B["t"]
+    if buoc == "M":
+        dt = pd.to_datetime(t, unit="s")
+        key = (dt.year * 12 + dt.month - 1).to_numpy()
+        tg = np.array([int(pd.Timestamp(year=k // 12, month=k % 12 + 1, day=1).timestamp()) for k in key])
+    else:
+        off = 4 * 86400 if buoc == 604800 else 0
+        tg = (t - off) // buoc * buoc + off
+    o, h, l, c, tt = [], [], [], [], []
+    for i in range(len(t)):
+        if tt and tt[-1] == tg[i]:
+            h[-1] = max(h[-1], B["h"][i])
+            l[-1] = min(l[-1], B["l"][i])
+            c[-1] = B["c"][i]
+        else:
+            tt.append(int(tg[i])); o.append(B["o"][i]); h.append(B["h"][i]); l.append(B["l"][i]); c.append(B["c"][i])
+    return {"t": np.array(tt, dtype=np.int64), "o": np.array(o), "h": np.array(h), "l": np.array(l), "c": np.array(c)}
+
+
+def _khung_lon(B, buoc):
+    L = _gop(B, buoc)
+    cuoi = np.full(len(L["t"]), -1)
+    w = 0
+    for i in range(len(B["t"])):
+        while w + 1 < len(L["t"]) and L["t"][w + 1] <= B["t"][i]:
+            w += 1
+        cuoi[w] = i
+    return {"B": L, "cuoi": cuoi}
+
+
+def _theo_nen(n, X, arr):
+    """Giá trị của nến khung lớn ĐÃ XONG gần nhất tại từng nến khung lệnh (nến lớn cuối coi như chưa xong)."""
+    out = [None] * n
+    j, cuoi, m = -1, X["cuoi"], len(X["cuoi"])
+    for i in range(n):
+        while j + 1 < m - 1 and cuoi[j + 1] <= i:
+            j += 1
+        out[i] = arr[j] if (j >= 0 and cuoi[j] <= i) else None
+    return out
+
+
+def _su_kien(n, X, arr):
+    out = [False] * n
+    for j in range(len(X["cuoi"]) - 1):
+        if arr[j] and X["cuoi"][j] >= 0:
+            out[X["cuoi"][j]] = True
+    return out
+
+
+# ---------------- xu hướng & tín hiệu ----------------
+def xu_huong_tang(B, k, hai_sto=False):
+    """Khung đang TĂNG tại từng nến: đủ ≥ 2/3 (đỉnh/đáy cao dần · MACD > tín hiệu · Sto 13-13-5 %K > %D)."""
+    c, h, l = B["c"], B["h"], B["l"]
+    n = len(c)
+    m = _ema(c, 12) - _ema(c, 26)
+    sg = _ema(m, 9)
+    K = _sma(_stoch(c, h, l, 13), 13)
+    Dd = _sma(K, 5)
+    Kn = _sma(_stoch(c, h, l, 8), 5)
+    Dn = _sma(Kn, 3)
+    up = [False] * n
+    h1 = h2 = l1 = l2 = NAN
+    for i in range(n):
+        p = i - k
+        if p >= k:
+            is_h = is_l = True
+            for q in range(p - k, p + k + 1):
+                if q == p:
+                    continue
+                if h[q] > h[p]:
+                    is_h = False
+                if l[q] < l[p]:
+                    is_l = False
+            if is_h:
+                h2, h1 = h1, h[p]
+            if is_l:
+                l2, l1 = l1, l[p]
+        cao_dan = (not math.isnan(h2)) and (not math.isnan(l2)) and h1 > h2 and l1 > l2
+        sto = _gt(K[i], Dd[i]) and (not hai_sto or _gt(Kn[i], Dn[i]))
+        up[i] = (int(bool(cao_dan)) + int(_gt(m[i], sg[i])) + int(bool(sto))) >= 2
+    return up
+
+
+def macd_sto(B, nguong=2):
+    """Tín hiệu MACD + Sto (Sto ngắn 8-5-3, Sto dài 13-13-5) theo slide khoá học – giống App.macdSto."""
+    c, h, l, o = B["c"], B["h"], B["l"], B["o"]
+    n = len(c)
+    sk = _sma(_stoch(c, h, l, 8), 5); sd = _sma(sk, 3)
+    lk = _sma(_stoch(c, h, l, 13), 13); ld = _sma(lk, 5)
+    m = _ema(c, 12) - _ema(c, 26); sg = _ema(m, 9); hi = m - sg
+
+    def cu(a, b, i):
+        return i > 0 and _gt(a[i], b[i]) and (not math.isnan(a[i - 1])) and (not math.isnan(b[i - 1])) and a[i - 1] <= b[i - 1]
+
+    def cd(a, b, i):
+        return cu(b, a, i)
+
+    def gan(fn, a, b, i, k):
+        return any(fn(a, b, i - q) for q in range(k) if i - q >= 0)
+
+    S = {k: [False] * n for k in ("Mua1", "Mua2", "XN1", "XN2", "XN3", "Ban")}
+    for i in range(n):
+        bull, bear = c[i] > o[i], c[i] < o[i]
+        sXU, sXD, lXU, lXD = cu(sk, sd, i), cd(sk, sd, i), cu(lk, ld, i), cd(lk, ld, i)
+        som_mua = i > 1 and _gt(0, hi[i]) and _gt(hi[i], hi[i - 1]) and _gt(hi[i - 1], hi[i - 2])
+        som_ban = i > 1 and _gt(hi[i], 0) and _gt(hi[i - 1], hi[i]) and _gt(hi[i - 2], hi[i - 1])
+        gap = abs(lk[i] - ld[i])
+        cham_mua = (not math.isnan(gap) and gap <= nguong) or gan(cu, lk, ld, i, 2)
+        cham_ban = (not math.isnan(gap) and gap <= nguong) or gan(cd, lk, ld, i, 2)
+        hai_len = (sXU and (lXU or (i > 0 and cu(lk, ld, i - 1)))) or (lXU and i > 0 and cu(sk, sd, i - 1))
+        hai_xuong = (sXD and (lXD or (i > 0 and cd(lk, ld, i - 1)))) or (lXD and i > 0 and cd(sk, sd, i - 1))
+        macd_len = _gt(m[i], sg[i]) and gan(cu, m, sg, i, 10)
+        macd_xuong = _gt(sg[i], m[i]) and gan(cd, m, sg, i, 10)
+        S["Mua1"][i] = bull and sXU and som_mua
+        S["Mua2"][i] = bool(bull and hai_len)
+        S["XN1"][i] = bool(bull and hai_len and som_mua)
+        S["XN2"][i] = bool(bull and sXU and som_mua and cham_mua)
+        S["XN3"][i] = bool(bull and sXU and cham_mua and macd_len)
+        S["Ban"][i] = bool(bear and ((sXD and som_ban) or hai_xuong or (sXD and som_ban and cham_ban)
+                                     or (sXD and cham_ban and macd_xuong)))
+    return S
+
+
+def _day_gan_nhat(B, j, k=3, xa=60):
+    l, c = B["l"], B["c"]
+    for i in range(j - k, max(k - 1, j - xa), -1):
+        if i + k >= len(l) or i - k < 0:
+            continue
+        if all(not (l[q] < l[i]) for q in range(i - k, i + k + 1) if q != i) and l[i] < c[j]:
+            return float(l[i])
+    m = float(np.min(l[max(0, j - 9):j + 1]))
+    return m if m < c[j] else None
+
+
+# ---------------- mô phỏng + hôm nay ----------------
+def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool = True, hai_khung: bool = False,
+             hai_sto: bool = False, chi_macd_sto: bool = False, rui_ro_pct: float = 1.0, phi_pct: float = 0.03,
+             von: float = 10_000, huong: str = "ca_hai") -> dict:
+    """Chạy chiến lược trên nến khung `khung` (df đã là khung đó). Trả về lệnh quá khứ + trạng thái HÔM NAY."""
+    tf = KHUNG_GIAY[khung]
+    k0 = THANG.index(tf)
+    D = _bars(df)
+    n = len(D["c"])
+    if n < 60:
+        raise ValueError("Chưa đủ nến")
+    lon = [_khung_lon(D, b) for b in THANG[k0 + 1:k0 + 3]]
+    Dn = _dao_dau(D)
+
+    def ben(Q):
+        up = xu_huong_tang(Q, 3, hai_sto)
+        S = macd_sto(Q)
+        m5, m10 = _sma(Q["c"], 5), _sma(Q["c"], 10)
+        lonQ = [{"cuoi": X["cuoi"], "B": X["B"] if Q is D else _dao_dau(X["B"])} for X in lon]
+        up_lon = [_theo_nen(n, X, xu_huong_tang(X["B"], 2, hai_sto)) for X in lonQ]
+        ban = _su_kien(n, lonQ[0], macd_sto(lonQ[0]["B"])["Ban"])
+
+        def cat(j):
+            ok = False
+            for x in range(max(1, j - 2), j + 1):
+                deu = all(_gt(m5[q], m10[q]) for q in range(x, j + 1))
+                if deu and not _gt(m5[x - 1], m10[x - 1]):
+                    ok = True
+            return ok and _gt(Q["c"][j], m5[j]) and _gt(Q["c"][j], m10[j])
+
+        dung = up_lon[:1] if hai_khung else up_lon
+
+        def tin(j):
+            return Q["c"][j] > Q["o"][j] and (S["Mua1"][j] or S["Mua2"][j] or (not chi_macd_sto and cat(j)))
+
+        def vao(j):
+            return up[j] and all(u[j] is True for u in dung) and tin(j)
+
+        return {"Q": Q, "up": up, "up_lon": dung, "tin": tin, "vao": vao, "ban": ban}
+
+    L, Sh = ben(D), ben(Dn)
+    atr = _atr(D, 14)
+    dm = _dmi(lon[0]["B"], 14, 14)
+    adx, pdi, mdi = (_theo_nen(n, lon[0], dm[x]) for x in ("adx", "plus", "minus"))
+    if loc_ma200:
+        if tf >= 86400:
+            ma = _sma(D["c"], 200 if tf == 86400 else 40)
+            lech = [None if math.isnan(ma[i]) else D["c"][i] - ma[i] for i in range(n)]
+        else:
+            X = _khung_lon(D, 86400)
+            mm, cc = _theo_nen(n, X, _sma(X["B"]["c"], 200)), _theo_nen(n, X, X["B"]["c"])
+            lech = [None if (mm[i] is None or cc[i] is None or math.isnan(mm[i])) else cc[i] - mm[i] for i in range(n)]
+    else:
+        lech = [None] * n
+
+    def chung(i, s):
+        v = lech[i]
+        return v is None or (v > 0 if s > 0 else v < 0)
+
+    def adx_ok(i, s):
+        if not adx_min > 0:
+            return True
+        a = adx[i]
+        if a is None or math.isnan(a) or not a >= adx_min:
+            return False
+        return _gt(pdi[i], mdi[i]) if s > 0 else _gt(mdi[i], pdi[i])
+
+    def diem_dung(B_, i, s):
+        st = _day_gan_nhat(B_["Q"], i, 3, 60)
+        if st is None:
+            return None
+        st = max(st, D["c"][i] - 3 * atr[i]) if s > 0 else min(-st, D["c"][i] + 3 * atr[i])
+        return st if (st < D["c"][i] if s > 0 else st > D["c"][i]) else None
+
+    phi = phi_pct / 100
+    cash, pos, cho, lenh = von, None, None, []
+
+    def dong(i, px, why):
+        nonlocal cash, pos
+        pnl = pos["s"] * (px - pos["ep"]) * pos["q"] - (pos["ep"] + px) * pos["q"] * phi
+        cash += pnl
+        lenh.append({"lenh": "BUY" if pos["s"] > 0 else "SELL", "vao_luc": pd.to_datetime(D["t"][pos["ei"]], unit="s"),
+                     "ra_luc": pd.to_datetime(D["t"][i], unit="s"), "gia_vao": pos["ep"], "gia_ra": px,
+                     "cat_lo": pos["stop"], "pct": pos["s"] * (px / pos["ep"] - 1) * 100 - 2 * phi * 100,
+                     "pnl": pnl, "ly_do": why, "ei": pos["ei"], "xi": i})
+        pos = None
+
+    for i in range(n):
+        o = D["o"][i]
+        if cho and cho["k"] == "dong" and pos:
+            dong(i, o, cho["why"])
+        elif cho and cho["k"] == "mo" and not pos and (o > cho["stop"] if cho["s"] > 0 else o < cho["stop"]):
+            pos = {"s": cho["s"], "ep": o, "q": cash * rui_ro_pct / 100 / abs(o - cho["stop"]), "stop": cho["stop"], "ei": i}
+        cho = None
+        if pos and (D["l"][i] < pos["stop"] if pos["s"] > 0 else D["h"][i] > pos["stop"]):
+            dong(i, min(o, pos["stop"]) if pos["s"] > 0 else max(o, pos["stop"]), "Cắt lỗ")
+        if i < n - 1 and i > 30:
+            if pos:
+                if (L if pos["s"] > 0 else Sh)["ban"][i]:
+                    cho = {"k": "dong", "why": "Tín hiệu ngược khung lớn"}
+                elif not chung(i, pos["s"]):
+                    cho = {"k": "dong", "why": "Xu hướng chung đảo"}
+            else:
+                for s, B_ in ((1, L), (-1, Sh)):
+                    if (s > 0 and huong == "sell") or (s < 0 and huong == "buy"):
+                        continue
+                    if not (B_["vao"](i) and adx_ok(i, s) and chung(i, s)):
+                        continue
+                    st = diem_dung(B_, i, s)
+                    if st is not None:
+                        cho = {"k": "mo", "s": s, "stop": st}
+                        break
+    mo = None
+    if pos:
+        mo = dict(pos)
+        dong(n - 1, D["c"][n - 1], "Đang mở")
+
+    # ---- HÔM NAY (nến cuối đã đóng) ----
+    z = n - 1
+    kh = [TEN_NGAN[k0]] + TEN_NGAN[k0 + 1:k0 + 3]
+    kh = kh[:2] if hai_khung else kh
+
+    def dieu_kien(s, B_):
+        tt = [B_["up"][z]] + [u[z] is True for u in B_["up_lon"]]
+        dk = {kh[q]: bool(v) for q, v in enumerate(tt)}
+        dk["ADX"] = adx_ok(z, s)
+        if loc_ma200:
+            dk["MA200"] = chung(z, s)
+        dk["Tín hiệu"] = bool(B_["tin"](z))
+        return dk
+
+    hn = {"khung": khung, "luc": pd.to_datetime(D["t"][z], unit="s"), "gia": float(D["c"][z]),
+          "dk_buy": dieu_kien(1, L), "dk_sell": dieu_kien(-1, Sh), "adx": adx[z], "trang_thai": "ĐỨNG NGOÀI",
+          "lenh": None, "vao": None, "cat_lo": None}
+    if mo:
+        hn.update(trang_thai=f"ĐANG {'BUY' if mo['s'] > 0 else 'SELL'}", lenh="BUY" if mo["s"] > 0 else "SELL",
+                  vao=float(mo["ep"]), cat_lo=float(mo["stop"]), vao_luc=pd.to_datetime(D["t"][mo["ei"]], unit="s"))
+    else:
+        for s, B_ in ((1, L), (-1, Sh)):
+            if (s > 0 and huong == "sell") or (s < 0 and huong == "buy"):
+                continue
+            if B_["vao"](z) and adx_ok(z, s) and chung(z, s):
+                st = diem_dung(B_, z, s)
+                if st is not None:
+                    hn.update(trang_thai=f"VÀO {'BUY' if s > 0 else 'SELL'}", lenh="BUY" if s > 0 else "SELL",
+                              vao=float(D["c"][z]), cat_lo=float(st))
+                    break
+    return {"lenh": lenh, "hom_nay": hn, "lai_pct": (cash / von - 1) * 100, "so_nen": n}
+
+
+def bo_nen_chua_xong(df: pd.DataFrame, khung: str, bay_gio: float | None = None) -> pd.DataFrame:
+    """Bỏ nến cuối nếu nến đó chưa đóng (giá đang chạy) – chỉ ra quyết định khi nến đã đóng cửa."""
+    if df is None or not len(df):
+        return df
+    bay_gio = bay_gio if bay_gio is not None else time.time()
+    t = pd.Timestamp(df.index[-1]).timestamp()
+    return df.iloc[:-1] if t + KHUNG_GIAY[khung] > bay_gio else df
+
+
+def lot_va_tien(ma: str, gia: float, cat_lo: float, von: float = 10_000, rui_ro_pct: float = 1.0) -> dict | None:
+    """Số lot theo công thức cBot (dudoan/forex.khoi_luong); None nếu không tính được."""
+    from . import forex as FX
+    try:
+        return FX.khoi_luong(ma, gia, abs(gia - cat_lo), von, rui_ro_pct)
+    except Exception:
+        return None
+
+
+def tin_hieu(ma: str, khung: str, df: pd.DataFrame | None = None, **kw) -> dict:
+    """Trạng thái hôm nay của 1 mã ở 1 khung (tự tải dữ liệu, bỏ nến chưa đóng)."""
+    from . import du_lieu
+    if df is None:
+        df = du_lieu.tai(ma, khung)
+    df = bo_nen_chua_xong(df, khung)
+    kq = mo_phong(df, khung, **kw)
+    hn = kq["hom_nay"]
+    hn["ma"] = ma
+    if hn.get("vao") and hn.get("cat_lo"):
+        hn["lot"] = lot_va_tien(ma, hn["vao"], hn["cat_lo"], kw.get("von", 10_000), kw.get("rui_ro_pct", 1.0))
+    kq["hom_nay"] = hn
+    return kq

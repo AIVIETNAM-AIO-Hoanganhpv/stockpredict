@@ -17,7 +17,7 @@ import streamlit.components.v1 as components
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from dudoan import bao_cao, chu_ky as CK, co_ban as CB, du_lieu, forex as FX, level1 as L1, greenview as G, mo_hinh as MH, khuyen_nghi as K, lich_su as LS, quet, tin_tuc as TT  # noqa: E402
+from dudoan import bao_cao, chu_ky as CK, co_ban as CB, du_lieu, forex as FX, fx_ls as FL, fx_quet as FQ, level1 as L1, greenview as G, mo_hinh as MH, khuyen_nghi as K, lich_su as LS, quet, tin_tuc as TT  # noqa: E402
 from du_doan import phan_tich_ma  # noqa: E402
 
 st.set_page_config(page_title="Dự đoán xu hướng", page_icon="📈", layout="centered")
@@ -1182,6 +1182,77 @@ def the_forex(kq):
                "Giá trị pip là ước tính theo tỷ giá Yahoo – sàn của bạn có thể khác chút.")
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def fx_ls_khung(ma: str, khung: str, von: float, rr: float) -> dict:
+    kq = FL.tin_hieu(ma, khung, von=von, rui_ro_pct=rr)
+    hn = dict(kq["hom_nay"])
+    return {"hom_nay": hn, "lenh": kq["lenh"][-5:], "lai_pct": kq["lai_pct"], "so_lenh": len(kq["lenh"])}
+
+
+def _dong_fx(ma, khung, hn, cuoi=None, ts_=None):
+    lot = hn.get("lot")
+    lot = lot if isinstance(lot, dict) else {"lot": lot, "sl_pip": hn.get("sl_pip")}
+    co = hn.get("vao") is not None
+    return {"Mã": ma, "Khung": FL.TEN_KHUNG.get(khung, khung), "Hôm nay": hn["trang_thai"],
+            "Vào": so_fx(hn["vao"], ts_) if co and ts_ else (hn.get("vao") if co else None),
+            "SL (cắt lỗ)": so_fx(hn["cat_lo"], ts_) if co and ts_ else (hn.get("cat_lo") if co else None),
+            "SL pip": round(lot["sl_pip"], 1) if lot.get("sl_pip") else None, "Lot": lot.get("lot"),
+            "Điều kiện BUY": FQ.chuoi_dk(hn["dk_buy"]), "Điều kiện SELL": FQ.chuoi_dk(hn["dk_sell"]),
+            "Lệnh gần nhất": (f"{cuoi['lenh']} {str(cuoi['vao_luc'])[:16]} → {cuoi['ly_do']} {cuoi['pct']:+.2f}%"
+                              if cuoi else "–")}
+
+
+def the_fx_ls(ma: str):
+    """BUY / SELL hôm nay theo chiến lược đồng pha + ADX (giống GreenView 'Coin/Forex — BUY & SELL')."""
+    st.markdown("##### 🎯 BUY / SELL hôm nay – đồng pha + ADX (giống GreenView)")
+    ts_ = FX.thong_so(ma)
+    bang = []
+    with st.spinner("Đang tính từng khung…"):
+        for k in ["15m", "1H", "4H", "D", "W"]:
+            try:
+                r = fx_ls_khung(ma, k, fx_von, fx_rr)
+                bang.append(_dong_fx(ma, k, r["hom_nay"], r["lenh"][-1] if r["lenh"] else None, ts_))
+            except Exception as e:
+                bang.append({"Mã": ma, "Khung": FL.TEN_KHUNG.get(k, k), "Hôm nay": f"Lỗi: {str(e)[:60]}"})
+    st.dataframe(pd.DataFrame(bang).drop(columns=["Mã"]), hide_index=True, width="stretch")
+    st.caption("BUY khi khung đó + 2 khung lớn hơn cùng TĂNG (≥ 2/3: đỉnh/đáy cao dần, MACD > tín hiệu, Sto 13-13-5 "
+               "%K > %D), ADX khung lớn kế tiếp ≥ 25 với DI+ > DI−, giá trên MA200 ngày, nến tăng + MACD+Sto Mua1/Mua2 "
+               "hoặc MA5 cắt lên MA10. SELL ngược lại. SL ở đáy/đỉnh gần nhất (tối đa 3 ATR); thoát khi khung lớn kế "
+               "tiếp có tín hiệu MACD+Sto ngược chiều. Lot theo công thức cBot với vốn/rủi ro ở ⚙ Cài đặt. Chỉ tính nến "
+               "đã đóng. ⚠ Kiểm định: chưa có lợi thế – chỉ để theo dõi.")
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def fx_quet_ngay(von: float, rr: float) -> dict:
+    return {"luc": time.strftime("%d/%m/%Y %H:%M"), "ds": FQ.quet(von=von, rui_ro_pct=rr)}
+
+
+def muc_fx_hom_nay():
+    """Danh sách forex / vàng / coin đang có tín hiệu BUY / SELL."""
+    du = FQ.doc(BAO_CAO)
+    if st.button("🔄 Tính lại ngay (~1 phút)", key="fx_hn_tinh"):
+        du = fx_quet_ngay(fx_von, fx_rr)
+    if not du.get("ds"):
+        du = fx_quet_ngay(fx_von, fx_rr)
+    ds = [x for x in du["ds"] if not x.get("loi")]
+    bang = [_dong_fx(x["ma"], x["khung"], x, x.get("lenh_cuoi")) for x in ds]
+    df = pd.DataFrame(bang)
+    co = df[df["Hôm nay"] != "ĐỨNG NGOÀI"] if len(df) else df
+    st.caption(f"Cập nhật: {du.get('luc', '')} · {len(DS_FX_TEN)} mã × khung 1 giờ, 4 giờ, ngày, tuần · chỉ nến đã đóng.")
+    if len(co):
+        st.markdown("**Đang có lệnh / tín hiệu mới**")
+        st.dataframe(co, hide_index=True, width="stretch")
+    else:
+        st.info("Chưa có mã nào đủ điều kiện BUY hay SELL – đứng ngoài.")
+    with st.expander("Tất cả mã và điều kiện"):
+        st.dataframe(df, hide_index=True, width="stretch")
+    st.caption("VÀO = tín hiệu ở nến vừa đóng, vào ở giá mở nến tới. ĐANG = lệnh đang giữ. ⚠ Kiểm định chưa thấy lợi "
+               "thế – chỉ để theo dõi, không phải lời khuyên đầu tư.")
+
+
+DS_FX_TEN = FQ.DS_FX
+
+
 def la_co_phieu_vn(kq):
     return kq.khung and kq.loai == "vn" and kq.ma not in du_lieu.CHI_SO_VN and tam in kq.frames
 
@@ -1247,6 +1318,7 @@ def xem_ma(ma: str, noi: str):
             chi_tiet(kq, tl, noi + "_kt", dau=False)
     else:
         if kq.loai == "fx":
+            the_fx_ls(kq.ma)
             the_forex(kq)
         else:
             the_xu_huong(kq)
@@ -1515,6 +1587,8 @@ def trang_hom_nay():
                             key="hn_chon")
         if chon:
             xem_ma(chon, "hom_nay")
+    if st.toggle("💱 Forex / Vàng / Coin – BUY / SELL hôm nay", key="fx_hn_bat"):
+        muc_fx_hom_nay()
     with st.expander("🔄 Cập nhật dữ liệu (quét lại toàn thị trường)"):
         c1, c2 = st.columns(2)
         san = c1.multiselect("Sàn", ["HSX", "HNX", "UPCOM"], default=["HSX", "HNX", "UPCOM"],

@@ -1,0 +1,86 @@
+"""Chiến lược Coin/Forex BUY & SELL (đồng pha + ADX) và tin báo Discord – dữ liệu giả lập, không gọi mạng."""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+pd = pytest.importorskip("pandas")
+np = pytest.importorskip("numpy")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from dudoan import fx_ls as FL, fx_quet as FQ  # noqa: E402
+
+
+def _gia(n=2400, seed=4, freq="4h"):
+    rng = np.random.default_rng(seed)
+    x = np.cumsum(rng.normal(0, 0.004, n) + 0.0006 * np.sin(np.arange(n) / 120))
+    c = 1.10 * np.exp(x)
+    o = np.r_[c[0], c[:-1]]
+    h = np.maximum(o, c) * (1 + rng.uniform(0, 0.002, n))
+    l = np.minimum(o, c) * (1 - rng.uniform(0, 0.002, n))
+    idx = pd.date_range("2024-01-01", periods=n, freq=freq)
+    return pd.DataFrame({"open": o, "high": h, "low": l, "close": c, "volume": 0.0}, index=idx)
+
+
+def test_buy_sell_doi_xung():
+    """Lật giá (c → K − c) thì mọi lệnh BUY thành SELL ở đúng các nến đó và ngược lại."""
+    df = _gia()
+    K = 2 * float(df["close"].mean()) + 1
+    lat = pd.DataFrame({"open": K - df["open"], "high": K - df["low"], "low": K - df["high"], "close": K - df["close"],
+                        "volume": 0.0}, index=df.index)
+    a, b = FL.mo_phong(df, "4H"), FL.mo_phong(lat, "4H")
+    assert a["lenh"], "dữ liệu thử phải có lệnh"
+    doi = {"BUY": "SELL", "SELL": "BUY"}
+    assert [(x["ei"], x["xi"], doi[x["lenh"]]) for x in a["lenh"]] == [(x["ei"], x["xi"], x["lenh"]) for x in b["lenh"]]
+    hn = a["hom_nay"]
+    assert set(hn["dk_buy"]) == {"4g", "Ngày", "Tuần", "ADX", "MA200", "Tín hiệu"}
+    assert hn["trang_thai"].split()[0] in ("ĐỨNG", "VÀO", "ĐANG")
+
+
+def test_hai_khung_va_cat_lo():
+    df = _gia(seed=8)
+    kq = FL.mo_phong(df, "4H", hai_khung=True, loc_ma200=False, adx_min=0)
+    assert set(kq["hom_nay"]["dk_buy"]) == {"4g", "Ngày", "ADX", "Tín hiệu"}
+    for x in kq["lenh"]:
+        if x["lenh"] == "BUY":
+            assert x["cat_lo"] < x["gia_vao"]
+        else:
+            assert x["cat_lo"] > x["gia_vao"]
+
+
+def test_bo_nen_chua_xong():
+    df = _gia(n=100, freq="1h")
+    t_cuoi = df.index[-1].timestamp()
+    assert len(FL.bo_nen_chua_xong(df, "1H", bay_gio=t_cuoi + 1800)) == 99
+    assert len(FL.bo_nen_chua_xong(df, "1H", bay_gio=t_cuoi + 3600)) == 100
+
+
+def test_lot_theo_cbot():
+    x = FL.lot_va_tien("EURUSD", 1.1000, 1.0950, 10_000, 1.0)     # 50 pip, 10 USD/pip/lot → 100 USD → 0,2 lot
+    assert x and x["lot"] == pytest.approx(0.2) and x["sl_pip"] == pytest.approx(50)
+
+
+def test_tin_discord(tmp_path, monkeypatch):
+    import bao_discord as B
+    dong = {"ma": "USDCHF", "khung": "4H", "luc": "2026-12-23 04:00:00", "gia": 0.86, "trang_thai": "VÀO BUY",
+            "lenh": "BUY", "vao": 0.8633, "cat_lo": 0.8552, "lot": 0.1, "sl_pip": 81.5, "canh_bao": "",
+            "dk_buy": {"4g": True}, "dk_sell": {"4g": False}, "lenh_cuoi": None, "vao_luc": ""}
+    t = B.tin_fx(dong, {"trang_thai": "ĐỨNG NGOÀI"})
+    assert "BUY USDCHF" in t and "SL" in t and "0.1 lot" in t
+    assert B.tin_fx(dong, {"trang_thai": "VÀO BUY", "luc": dong["luc"]}) is None        # không báo trùng
+    dong2 = dict(dong, trang_thai="ĐỨNG NGOÀI", lenh_cuoi={"ly_do": "Cắt lỗ", "pct": -0.9})
+    assert "Đóng BUY" in B.tin_fx(dong2, {"trang_thai": "ĐANG BUY"})
+    # chạy cả vòng: lần đầu chỉ ghi trạng thái, lần sau mới báo; không có webhook thì không gửi
+    monkeypatch.setattr(B, "BAO_CAO", tmp_path)
+    monkeypatch.setattr(B, "FILE_TT", tmp_path / "tt.json")
+    monkeypatch.delenv("DISCORD_WEBHOOK_URL", raising=False)
+    kq = {"ds": [dict(dong, trang_thai="ĐỨNG NGOÀI")]}
+    monkeypatch.setattr(FQ, "ghi", lambda *a, **k: kq)
+    (tmp_path / "chu_ky.json").write_text(json.dumps({"pha": "Tăng", "nen_cam_co_phieu": True, "level1": []}))
+    assert all("BUY USDCHF" not in x for x in B.chay(gui_that=False))
+    kq["ds"] = [dong]
+    assert any("BUY USDCHF" in x for x in B.chay(gui_that=False))
+    (tmp_path / "chu_ky.json").write_text(json.dumps({"pha": "Giảm", "nen_cam_co_phieu": False, "level1": []}))
+    assert any("pha XẤU" in x for x in B.chay(gui_that=False))

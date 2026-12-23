@@ -745,6 +745,23 @@
     }
   };
 
+
+  // Số lot theo công thức cBot (giống co_phieu/dudoan/forex.khoi_luong): tiền rủi ro ÷ (pip cắt lỗ × giá trị 1 pip/lot)
+  function lotFx(sym, gia, sl, von, rui) {
+    const m = String(sym || '').toUpperCase().replace(/[^A-Z]/g, '').replace(/USDT$/, 'USD');
+    let pip, lot, pv;
+    if (m === 'XAUUSD' || m === 'GOLD') { pip = 0.01; lot = 100; }
+    else if (m === 'XAGUSD') { pip = 0.001; lot = 5000; }
+    else if (/^(BTC|ETH)USD$/.test(m)) { pip = 1; lot = 1; }
+    else if (/^[A-Z]{3,5}USD$/.test(m) && !/^(EUR|GBP|AUD|NZD|CAD|CHF|JPY)USD$/.test(m)) { pip = 0.0001; lot = 1; }
+    else if (/^[A-Z]{6}$/.test(m)) { pip = m.endsWith('JPY') ? 0.01 : 0.0001; lot = 100000; }
+    else return null;
+    if (m.endsWith('USD')) pv = pip * lot; else if (m.startsWith('USD')) pv = pip * lot / gia; else return null;
+    const slPip = Math.abs(gia - sl) / pip; if (!(slPip > 0)) return null;
+    const lt = Math.max(0.01, Math.floor(von * rui / 100 / (slPip * pv) / 0.01 + 1e-9) * 0.01);
+    return { pip: slPip, lot: +lt.toFixed(2) };
+  }
+
   /* ======================================================================
    * Coin / Forex — ĐỒNG PHA + ADX, LONG & SHORT đối xứng, mọi khung (15m, 1H, 4H, 1N, 1T).
    * Phía SHORT = luật LONG áp lên chuỗi giá ĐẢO DẤU (mở/cao/thấp/đóng × −1) → đối xứng tuyệt đối.
@@ -764,15 +781,15 @@
   function suKien(D, X, arr) { const out = new Array(D.n).fill(false); for (let j = 0; j < X.B.n - 1; j++) if (arr[j] && X.cuoi[j] >= 0) out[X.cuoi[j]] = true; return out; }
 
   DEFS.st_fx_ls = {
-    id: 'st_fx_ls', name: 'Coin/Forex — Đồng pha + ADX, Long & Short', cat: 'strategy', overlay: true, plots: [], levels: [],
+    id: 'st_fx_ls', name: 'Coin/Forex — Đồng pha + ADX, BUY & SELL', cat: 'strategy', overlay: true, plots: [], levels: [],
     kem: [['ma', { len: 5 }, { m: { c: '#f7c948' } }], ['ma', { len: 10 }, { m: { c: '#2962ff' } }], ['ma', { len: 200 }, { m: { c: '#ffffff', w: 2 } }], ['macd', {}], ['stoch', { k: 8, sk: 5, d: 3 }], ['stoch', { k: 13, sk: 13, d: 5 }], ['dmi', {}]],
-    inputs: [['huong', 'Hướng', 'Long và Short', 'sel', ['Long và Short', 'Chỉ Long', 'Chỉ Short']],
+    inputs: [['huong', 'Hướng', 'BUY và SELL', 'sel', ['BUY và SELL', 'Chỉ BUY', 'Chỉ SELL']],
       ['dp', 'Đồng pha', '3 khung', 'sel', ['3 khung', '2 khung (bỏ khung lớn nhất)']],
       ['sto', 'Điều kiện Sto khi xét xu hướng', 'Sto dài 13-13-5', 'sel', ['Sto dài 13-13-5', 'Sto ngắn 8-5-3 + Sto dài 13-13-5']],
       ['vao', 'Tín hiệu vào', 'MACD+Sto hoặc MA5/10', 'sel', ['MACD+Sto hoặc MA5/10', 'MACD+Sto (theo slide)']],
       ['adx', 'ADX khung lớn kế tiếp tối thiểu (0 = tắt)', 25, 'float'],
       ['loc', 'Lọc xu hướng chung', 'MA200 ngày của chính mã', 'sel', ['MA200 ngày của chính mã', 'Tắt']],
-      ['rr', 'Chốt lời cố định (R, 0 = không)', 0, 'float'], ['rui', 'Rủi ro mỗi lệnh (% vốn)', 1, 'float'], ['phi', 'Phí + spread mỗi chiều (%)', 0.03, 'float']],
+      ['rr', 'Chốt lời cố định (R, 0 = không)', 0, 'float'], ['von', 'Vốn (USD) để tính lot', 10000, 'float'], ['rui', 'Rủi ro mỗi lệnh (% vốn)', 1, 'float'], ['phi', 'Phí + spread mỗi chiều (%)', 0.03, 'float']],
     calc(D, I) {
       const tf = App.TF[App.state.tf] || 86400, k0 = THANG_KHUNG.indexOf(tf);
       if (k0 < 0 || k0 > 4) return { draw(g, X) { X.label(g, X.W / 2, 22, 'Long/Short: chọn khung 15p, 1g, 4g, 1N hoặc 1T', '#787b86'); } };
@@ -802,14 +819,14 @@
       let cash = cap0, pos = null, cho = null, peak = cap0, mdd = 0;
       const dong = (i, px, why) => { const pnl = pos.s * (px - pos.ep) * pos.q - (pos.ep + px) * pos.q * phi; cash += pnl;
         trades.push({ side: pos.s > 0 ? 'Mua' : 'Bán', ei: pos.ei, xi: i, ep: pos.ep, xp: px, pnl, pct: pos.s * (px / pos.ep - 1) * 100 - 2 * phi * 100, why });
-        mk.push({ i, pos: pos.s > 0 ? 'aboveBar' : 'belowBar', shape: pos.s > 0 ? 'arrowDown' : 'arrowUp', color: why === 'Cắt lỗ' ? '#f23645' : '#ff9800', text: why === 'Cắt lỗ' ? 'Cắt lỗ' : 'Đóng ' + (pos.s > 0 ? 'Long' : 'Short') }); pos = null; };
+        mk.push({ i, pos: pos.s > 0 ? 'aboveBar' : 'belowBar', shape: pos.s > 0 ? 'arrowDown' : 'arrowUp', color: why === 'Cắt lỗ' ? '#f23645' : '#ff9800', text: why === 'Cắt lỗ' ? 'Cắt lỗ' : 'Đóng ' + (pos.s > 0 ? 'BUY' : 'SELL') }); pos = null; };
       for (let i = 0; i < n; i++) {
         const o = D.o[i];
         if (cho && cho.k === 'dong' && pos) dong(i, o, cho.why);
         else if (cho && cho.k === 'mo' && !pos && (cho.s > 0 ? o > cho.stop : o < cho.stop)) {
           const q = cash * I.rui / 100 / Math.abs(o - cho.stop);
           pos = { s: cho.s, ep: o, q, stop: cho.stop, tp: I.rr > 0 ? o + cho.s * I.rr * Math.abs(o - cho.stop) : null, ei: i };
-          mk.push({ i, pos: cho.s > 0 ? 'belowBar' : 'aboveBar', shape: cho.s > 0 ? 'arrowUp' : 'arrowDown', color: cho.s > 0 ? '#2962ff' : '#e91e63', text: cho.s > 0 ? 'Long' : 'Short' });
+          mk.push({ i, pos: cho.s > 0 ? 'belowBar' : 'aboveBar', shape: cho.s > 0 ? 'arrowUp' : 'arrowDown', color: cho.s > 0 ? '#2962ff' : '#e91e63', text: cho.s > 0 ? 'BUY' : 'SELL' });
         }
         cho = null;
         if (pos && (pos.s > 0 ? D.l[i] < pos.stop : D.h[i] > pos.stop)) dong(i, pos.s > 0 ? Math.min(o, pos.stop) : Math.max(o, pos.stop), 'Cắt lỗ');
@@ -818,7 +835,7 @@
           if (pos) { const bS = pos.s > 0 ? L.ban[i] : Sh.ban[i];
             if (bS) cho = { k: 'dong', why: 'Tín hiệu ngược khung lớn' }; else if (!chung(i, pos.s)) cho = { k: 'dong', why: 'Xu hướng chung đảo' }; }
           else for (const [s, B_] of [[1, L], [-1, Sh]]) {
-            if ((s > 0 && I.huong === 'Chỉ Short') || (s < 0 && I.huong === 'Chỉ Long')) continue;
+            if ((s > 0 && I.huong === 'Chỉ SELL') || (s < 0 && I.huong === 'Chỉ BUY')) continue;
             if (!B_.vao(i) || !adxOk(i, s) || !chung(i, s)) continue;
             let st = dinhDay(B_.Q, i); if (st == null) continue; st = s > 0 ? Math.max(st, D.c[i] - 3 * atr[i]) : Math.min(-st, D.c[i] + 3 * atr[i]);
             if (s > 0 ? st < D.c[i] : st > D.c[i]) { cho = { k: 'mo', s, stop: st }; break; }
@@ -826,24 +843,27 @@
         }
         const eq = cash + (pos ? pos.s * (D.c[i] - pos.ep) * pos.q : 0); equity.push(eq); peak = Math.max(peak, eq); mdd = Math.max(mdd, (peak - eq) / peak * 100);
       }
+      const pos0 = pos ? { ...pos } : null;
       if (pos) dong(n - 1, D.c[n - 1], 'Đang mở');
       const wins = trades.filter(t => t.pnl > 0), gp = wins.reduce((a, t) => a + t.pnl, 0), gl = -trades.filter(t => t.pnl <= 0).reduce((a, t) => a + t.pnl, 0);
       // ---- DỰ BÁO HÔM NAY (nến cuối đã đóng) ----
       const tenK = ['15p', '1g', '4g', 'Ngày', 'Tuần', 'Tháng'], kh = [tenK[k0]].concat(THANG_KHUNG.slice(k0 + 1, k0 + 3).map((_, q) => tenK[k0 + 1 + q])).slice(0, I.dp.startsWith('2') ? 2 : 3);
       const z = n - 1, dau = v => v ? '✔' : '✖';
       const dong1 = (s, B_) => { const tt = [B_.up[z]].concat(B_.upLon.map(u => u[z] === true));
-        return (s > 0 ? 'LONG ' : 'SHORT ') + tt.map((v, q) => kh[q] + dau(v)).join(' ') + ` · ADX${dau(adxOk(z, s))}` + (I.loc !== 'Tắt' ? ` · MA200${dau(chung(z, s))}` : '') + ` · Tín hiệu${dau(B_.tin(z))}`; };
+        return (s > 0 ? 'BUY ' : 'SELL ') + tt.map((v, q) => kh[q] + dau(v)).join(' ') + ` · ADX${dau(adxOk(z, s))}` + (I.loc !== 'Tắt' ? ` · MA200${dau(chung(z, s))}` : '') + ` · Tín hiệu${dau(B_.tin(z))}`; };
       let hn;
       const moCuoi = trades.length && trades[trades.length - 1].why === 'Đang mở' ? trades[trades.length - 1] : null;
-      if (moCuoi) hn = { mau: moCuoi.side === 'Mua' ? '#2962ff' : '#e91e63', tieuDe: `ĐANG ${moCuoi.side === 'Mua' ? 'LONG' : 'SHORT'} từ ${App.fmtTime(D.t[moCuoi.ei])} giá ${App.fmtPrice(moCuoi.ep)} (${App.fmtPct(moCuoi.pct)})`, them: 'Giữ đến tín hiệu ngược khung lớn hoặc chạm cắt lỗ' };
+      const slMo = pos0 ? pos0.stop : null;
+      if (moCuoi) hn = { mau: moCuoi.side === 'Mua' ? '#2962ff' : '#e91e63', tieuDe: `ĐANG ${moCuoi.side === 'Mua' ? 'BUY' : 'SELL'} từ ${App.fmtTime(D.t[moCuoi.ei])} giá ${App.fmtPrice(moCuoi.ep)} (${App.fmtPct(moCuoi.pct)})`, them: (slMo != null ? `SL ${App.fmtPrice(slMo)} · ` : '') + 'Giữ đến tín hiệu ngược khung lớn hoặc chạm SL' };
       else {
         const vao = [[1, L], [-1, Sh]].map(([s, B_]) => { if (!(B_.vao(z) && adxOk(z, s) && chung(z, s))) return null;
           let st = dinhDay(B_.Q, z); if (st == null) return null; st = s > 0 ? Math.max(st, D.c[z] - 3 * atr[z]) : Math.min(-st, D.c[z] + 3 * atr[z]); return { s, st }; }).find(Boolean);
-        hn = vao ? { mau: vao.s > 0 ? '#089981' : '#f23645', tieuDe: `VÀO ${vao.s > 0 ? 'LONG' : 'SHORT'} phiên tới ~${App.fmtPrice(D.c[z])}`, them: `Cắt lỗ ${App.fmtPrice(vao.st)} (${App.fmtPct((vao.st / D.c[z] - 1) * 100)})` }
-          : { mau: '#787b86', tieuDe: 'ĐỨNG NGOÀI', them: 'Cần mọi ô ✔ ở dòng Long hoặc Short' };
+        const lt = vao ? lotFx(App.state.sym, D.c[z], vao.st, I.von, I.rui) : null;
+        hn = vao ? { mau: vao.s > 0 ? '#089981' : '#f23645', tieuDe: `${vao.s > 0 ? 'BUY' : 'SELL'} ~${App.fmtPrice(D.c[z])} (nến tới)`, them: `SL ${App.fmtPrice(vao.st)} (${lt ? lt.pip.toFixed(1) + ' pip' : App.fmtPct((vao.st / D.c[z] - 1) * 100)})` + (lt ? ` · ${lt.lot} lot (rủi ro ${I.rui}% / ${I.von} USD)` : '') }
+          : { mau: '#787b86', tieuDe: 'ĐỨNG NGOÀI', them: 'Cần mọi ô ✔ ở dòng BUY hoặc SELL' };
       }
       hn.dong = [dong1(1, L), dong1(-1, Sh)];
-      hn.gon = hn.dong.map(t => t.replace('LONG ', 'L: ').replace('SHORT ', 'S: ').replace(/ · /g, ' ').replace('Tín hiệu', 'TH').replace('MA200', 'MA').replace('Ngày', 'N').replace('Tuần', 'T').replace('Tháng', 'Th'));
+      hn.gon = hn.dong.map(t => t.replace('BUY ', 'B: ').replace('SELL ', 'S: ').replace(/ · /g, ' ').replace('Tín hiệu', 'TH').replace('MA200', 'MA').replace('Ngày', 'N').replace('Tuần', 'T').replace('Tháng', 'Th'));
       const veHomNay = (g, X) => { veLenh(g, X, D, trades); const w = Math.min(X.W - 20, 430), x0 = 10, y0 = X.H - 100;
         g.fillStyle = 'rgba(19,23,34,0.88)'; g.fillRect(x0, y0, w, 92); g.fillStyle = hn.mau; g.fillRect(x0, y0, 4, 92);
         g.textAlign = 'left'; g.textBaseline = 'top'; g.font = 'bold 12px sans-serif'; g.fillStyle = hn.mau; g.fillText('HÔM NAY: ' + hn.tieuDe, x0 + 10, y0 + 6);
@@ -854,7 +874,7 @@
       const ten = THANG_KHUNG.slice(k0 + 1, k0 + 3).map(b => ({ 3600: '1H', 14400: '4H', 86400: 'D', 604800: 'W', M: 'M' })[b]).join(' + ');
       return { homNay: hn, draw: veHomNay, markers: mk, backtest: { trades, equity, net: cash - cap0, netPct: (cash / cap0 - 1) * 100, n: trades.length, winRate: trades.length ? wins.length / trades.length * 100 : 0,
         pf: gl ? gp / gl : gp ? Infinity : 0, mdd, avg: trades.length ? (cash - cap0) / trades.length : 0, buyHold: (D.c[n - 1] / D.c[0] - 1) * 100,
-        note: `Long khi khung đang xem + ${ten} cùng TĂNG (≥ 2/3: đỉnh/đáy cao dần, MACD > tín hiệu, Sto 13-13-5 %K > %D), ADX khung ${ten.split(' ')[0]} ≥ ${I.adx} với DI+ > DI−, nến tăng + MACD+Sto Mua1/Mua2 hoặc MA5 cắt lên MA10. Short = đối xứng tuyệt đối. Cắt lỗ đỉnh/đáy gần nhất (tối đa 3 ATR), rủi ro ${I.rui}% vốn/lệnh; thoát khi khung ${ten.split(' ')[0]} có tín hiệu MACD+Sto ngược chiều${I.loc !== 'Tắt' ? ' hoặc giá cắt MA200 ngày ngược hướng' : ''}. Kiểm định (forex, vàng, coin; lọc BTC/DXY; mọi khung): KHÔNG có lợi thế – forex lỗ mọi khung từ 1H, coin ngày +3,9%/năm nhưng ngang vào ngẫu nhiên và thua giữ BTC; chi tiết co_phieu/nghien_cuu/ket_qua_fx_long_short.md.` } };
+        note: `BUY khi khung đang xem + ${ten} cùng TĂNG (≥ 2/3: đỉnh/đáy cao dần, MACD > tín hiệu, Sto 13-13-5 %K > %D), ADX khung ${ten.split(' ')[0]} ≥ ${I.adx} với DI+ > DI−, nến tăng + MACD+Sto Mua1/Mua2 hoặc MA5 cắt lên MA10. SELL = đối xứng tuyệt đối. Cắt lỗ đỉnh/đáy gần nhất (tối đa 3 ATR), rủi ro ${I.rui}% vốn/lệnh; thoát khi khung ${ten.split(' ')[0]} có tín hiệu MACD+Sto ngược chiều${I.loc !== 'Tắt' ? ' hoặc giá cắt MA200 ngày ngược hướng' : ''}. Kiểm định (forex, vàng, coin; lọc BTC/DXY; mọi khung): KHÔNG có lợi thế – forex lỗ mọi khung từ 1H, coin ngày +3,9%/năm nhưng ngang vào ngẫu nhiên và thua giữ BTC; chi tiết co_phieu/nghien_cuu/ket_qua_fx_long_short.md.` } };
     }
   };
 
