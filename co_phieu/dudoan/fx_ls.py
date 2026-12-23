@@ -274,8 +274,12 @@ def _day_gan_nhat(B, j, k=3, xa=60):
 # ---------------- mô phỏng + hôm nay ----------------
 def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool = True, hai_khung: bool = False,
              hai_sto: bool = False, chi_macd_sto: bool = False, rui_ro_pct: float = 1.0, phi_pct: float = 0.03,
-             von: float = 10_000, huong: str = "ca_hai") -> dict:
-    """Chạy chiến lược trên nến khung `khung` (df đã là khung đó). Trả về lệnh quá khứ + trạng thái HÔM NAY."""
+             von: float = 10_000, huong: str = "ca_hai", tp: str = "khong", muc_fibo: float | None = None,
+             khung_tp: str = "lenh", tp_min_r: float = 1.0, ict_tim: int = 300) -> dict:
+    """Chạy chiến lược trên nến khung `khung` (df đã là khung đó). Trả về lệnh quá khứ + trạng thái HÔM NAY.
+
+    tp: "khong" | "fibo" | "ict" (giống bot MT5 co_phieu/mt5/DongPhaADX.mq5); muc_fibo None = tự động
+    ("hồi ít thì lên nhiều"); khung_tp "lenh" (khung đang chạy) | "lon" (khung lớn kế tiếp)."""
     tf = KHUNG_GIAY[khung]
     k0 = THANG.index(tf)
     D = _bars(df)
@@ -309,7 +313,7 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
         def vao(j):
             return up[j] and all(u[j] is True for u in dung) and tin(j)
 
-        return {"Q": Q, "up": up, "up_lon": dung, "tin": tin, "vao": vao, "ban": ban}
+        return {"Q": Q, "up": up, "up_lon": dung, "tin": tin, "vao": vao, "ban": ban, "lon0": lonQ[0]["B"]}
 
     L, Sh = ben(D), ben(Dn)
     atr = _atr(D, 14)
@@ -347,6 +351,23 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
 
     phi = phi_pct / 100
     cash, pos, cho, lenh = von, None, None, []
+    chi_so_lon = _theo_nen(n, lon[0], list(range(len(lon[0]["cuoi"]))))   # nến lớn đã đóng gần nhất tại từng nến
+
+    def muc_tp(s, B_, z, vao, stop):
+        """TP (giá thật) tính bằng dữ liệu tới nến tín hiệu z; None nếu không có."""
+        if tp not in ("fibo", "ict"):
+            return None
+        rui = abs(vao - stop)
+        if khung_tp == "lon":
+            zl = chi_so_lon[z]
+            if zl is None:
+                return None
+            Q, k, zz = B_["lon0"], 2, zl
+        else:
+            Q, k, zz = B_["Q"], 3, z
+        f = _tp_fibo(Q, zz, k, s * vao, rui, muc_fibo, tp_min_r) if tp == "fibo" else \
+            _tp_ict(Q, zz, k, s * vao, rui, ict_tim, tp_min_r)
+        return None if f is None else s * f
 
     def dong(i, px, why):
         nonlocal cash, pos
@@ -354,7 +375,7 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
         cash += pnl
         lenh.append({"lenh": "BUY" if pos["s"] > 0 else "SELL", "vao_luc": pd.to_datetime(D["t"][pos["ei"]], unit="s"),
                      "ra_luc": pd.to_datetime(D["t"][i], unit="s"), "gia_vao": pos["ep"], "gia_ra": px,
-                     "cat_lo": pos["stop"], "pct": pos["s"] * (px / pos["ep"] - 1) * 100 - 2 * phi * 100,
+                     "cat_lo": pos["stop"], "chot_loi": pos.get("tp"), "pct": pos["s"] * (px / pos["ep"] - 1) * 100 - 2 * phi * 100,
                      "pnl": pnl, "ly_do": why, "ei": pos["ei"], "xi": i})
         pos = None
 
@@ -363,10 +384,13 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
         if cho and cho["k"] == "dong" and pos:
             dong(i, o, cho["why"])
         elif cho and cho["k"] == "mo" and not pos and (o > cho["stop"] if cho["s"] > 0 else o < cho["stop"]):
-            pos = {"s": cho["s"], "ep": o, "q": cash * rui_ro_pct / 100 / abs(o - cho["stop"]), "stop": cho["stop"], "ei": i}
+            pos = {"s": cho["s"], "ep": o, "q": cash * rui_ro_pct / 100 / abs(o - cho["stop"]), "stop": cho["stop"], "ei": i,
+                   "tp": muc_tp(cho["s"], L if cho["s"] > 0 else Sh, i - 1, o, cho["stop"])}
         cho = None
         if pos and (D["l"][i] < pos["stop"] if pos["s"] > 0 else D["h"][i] > pos["stop"]):
             dong(i, min(o, pos["stop"]) if pos["s"] > 0 else max(o, pos["stop"]), "Cắt lỗ")
+        if pos and pos.get("tp") and (D["h"][i] >= pos["tp"] if pos["s"] > 0 else D["l"][i] <= pos["tp"]):
+            dong(i, max(o, pos["tp"]) if pos["s"] > 0 else min(o, pos["tp"]), "Chốt lời " + ("Fibo" if tp == "fibo" else "ICT"))
         if i < n - 1 and i > 30:
             if pos:
                 if (L if pos["s"] > 0 else Sh)["ban"][i]:
@@ -419,6 +443,55 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
                               vao=float(D["c"][z]), cat_lo=float(st))
                     break
     return {"lenh": lenh, "hom_nay": hn, "lai_pct": (cash / von - 1) * 100, "so_nen": n}
+
+
+def _la_dinh(Q, p, k, z):
+    if p - k < 0 or p + k > z:
+        return False
+    return all(not (Q["h"][q] > Q["h"][p]) for q in range(p - k, p + k + 1) if q != p)
+
+
+def _la_day(Q, p, k, z):
+    if p - k < 0 or p + k > z:
+        return False
+    return all(not (Q["l"][q] < Q["l"][p]) for q in range(p - k, p + k + 1) if q != p)
+
+
+def _tp_fibo(Q, z, k, vao, rui, muc=None, min_r=1.0):
+    """Fibonacci (không gian giá của phía lệnh – luôn mục tiêu phía trên): A đáy → B đỉnh đã xác nhận → C đáy hồi.
+    Tự động: hồi < 0,441 → 1.618 · < 0,691 → 1.272 · còn lại 1.0 (nâng mức nếu TP < vào + min_r × R)."""
+    ib = next((p for p in range(z - k, k - 1, -1) if _la_dinh(Q, p, k, z)), None)
+    if ib is None:
+        return None
+    ia = next((p for p in range(ib - 1, k - 1, -1) if _la_day(Q, p, k, z)), None)
+    if ia is None:
+        return None
+    A, B = Q["l"][ia], Q["h"][ib]
+    C = float(np.min(Q["l"][ib + 1:z + 1])) if z > ib else Q["l"][ib]
+    if not (B > A and C >= A):
+        return None
+    if muc:
+        tp = C + muc * (B - A)
+        return tp if tp >= vao + min_r * rui else None
+    sau = (B - C) / (B - A)
+    tl0 = 1.618 if sau < 0.441 else (1.272 if sau < 0.691 else 1.0)
+    for x in (1.0, 1.272, 1.618, 2.0, 2.618):
+        if x >= tl0 and C + x * (B - A) >= vao + min_r * rui:
+            return C + x * (B - A)
+    return None
+
+
+def _tp_ict(Q, z, k, vao, rui, tim=300, min_r=1.0):
+    """ICT: thanh khoản phía trên = đỉnh (pivot) gần nhất CHƯA bị quét, cao hơn giá vào ≥ min_r × R."""
+    tot = None
+    for p in range(z - k, max(k, z - tim) - 1, -1):
+        if not _la_dinh(Q, p, k, z):
+            continue
+        m = Q["h"][p]
+        if m < vao + min_r * rui or (z > p and np.max(Q["h"][p + 1:z + 1]) > m):
+            continue
+        tot = m if tot is None or m < tot else tot
+    return tot
 
 
 def bo_nen_chua_xong(df: pd.DataFrame, khung: str, bay_gio: float | None = None) -> pd.DataFrame:

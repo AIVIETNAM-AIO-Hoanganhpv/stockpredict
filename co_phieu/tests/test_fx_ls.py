@@ -124,3 +124,33 @@ def test_mt5_gia_lap(monkeypatch):
     monkeypatch.setattr(du_lieu, "_CACHE", {})
     d2 = du_lieu.tai("EURUSD", "1H")
     assert len(d2) == 200 and du_lieu.nguon("EURUSD", "1H") == "MT5"
+
+
+def test_backtest_file_mt5_va_tp(tmp_path):
+    """Đọc file xuất từ MT5 (tab, <DATE> <TIME>), chạy backtest có TP Fibonacci, xuất báo cáo."""
+    pytest.importorskip("matplotlib")
+    import backtest_fx as BT
+    df = _gia()
+    f = tmp_path / "EURUSD_H4.csv"
+    with open(f, "w") as o:
+        o.write("<DATE>\t<TIME>\t<OPEN>\t<HIGH>\t<LOW>\t<CLOSE>\t<TICKVOL>\t<VOL>\t<SPREAD>\n")
+        for t, r in df.iterrows():
+            o.write(f"{t:%Y.%m.%d}\t{t:%H:%M:%S}\t{r.open:.5f}\t{r.high:.5f}\t{r.low:.5f}\t{r.close:.5f}\t1\t0\t1\n")
+    d2 = BT.doc_file(f)
+    assert len(d2) == len(df) and BT.doan_khung(d2) == "4H"
+    kq, tk, html = BT.chay(f, tp="fibo", ra=tmp_path / "ra")
+    assert html.exists() and tk["Số lệnh"] == len(kq["lenh"])
+    for x in kq["lenh"]:
+        if x.get("chot_loi"):
+            assert (x["chot_loi"] > x["gia_vao"]) if x["lenh"] == "BUY" else (x["chot_loi"] < x["gia_vao"])
+
+
+def test_tp_fibo_ict():
+    # sóng A=1 (đáy nến 2) → B=2 (đỉnh nến 5), hồi về C=1,8 (20%) → tự động 1.618: TP = 1,8 + 1,618 = 3,418
+    h = np.array([1.3, 1.25, 1.2, 1.5, 1.8, 2.0, 1.9, 1.85, 1.82, 1.85])
+    l = np.array([1.2, 1.1, 1.0, 1.3, 1.6, 1.9, 1.85, 1.8, 1.81, 1.82])
+    Q = {"h": h, "l": l}
+    tp = FL._tp_fibo(Q, 9, 2, vao=1.85, rui=0.05, muc=None, min_r=1.0)
+    assert tp == pytest.approx(1.8 + 1.618 * (2.0 - 1.0))
+    assert FL._tp_fibo(Q, 9, 2, vao=1.85, rui=0.05, muc=1.0) == pytest.approx(2.8)
+    assert FL._tp_ict(Q, 9, 2, vao=1.85, rui=0.05) == pytest.approx(2.0)      # đỉnh 2,0 chưa bị quét
