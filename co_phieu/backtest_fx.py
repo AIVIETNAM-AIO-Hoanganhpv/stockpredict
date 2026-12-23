@@ -83,14 +83,20 @@ def doan_khung(df: pd.DataFrame) -> str:
 
 def thong_ke(kq: dict, von: float) -> dict:
     ds = [x for x in kq["lenh"]]
+    gop = {}                                            # 1 lệnh = mọi lần đóng (kể cả chốt từng phần) cùng điểm vào
+    for x in ds:
+        gop.setdefault(x["ei"], []).append(x)
     pnl = np.array([x["pnl"] for x in ds]) if ds else np.array([])
     von_cuoi = von + pnl.sum()
     eq = von + np.cumsum(pnl) if len(pnl) else np.array([von])
     dinh = np.maximum.accumulate(np.r_[von, eq])
     sut = ((dinh - np.r_[von, eq]) / dinh).max() * 100
-    lai, lo = pnl[pnl > 0], pnl[pnl <= 0]
-    return {"Số lệnh": len(ds), "BUY": sum(x["lenh"] == "BUY" for x in ds), "SELL": sum(x["lenh"] == "SELL" for x in ds),
-            "Tỉ lệ thắng (%)": round(len(lai) / len(ds) * 100, 1) if ds else 0,
+    lenh = list(gop.values())
+    pl = np.array([sum(y["pnl"] for y in g) for g in lenh]) if lenh else np.array([])
+    lai, lo = pl[pl > 0], pl[pl <= 0]
+    return {"Số lệnh": len(lenh), "BUY": sum(g[0]["lenh"] == "BUY" for g in lenh),
+            "SELL": sum(g[0]["lenh"] == "SELL" for g in lenh),
+            "Tỉ lệ thắng (%)": round(len(lai) / len(lenh) * 100, 1) if lenh else 0,
             "Lãi ròng ($)": round(pnl.sum(), 2), "Lãi ròng (%)": round((von_cuoi / von - 1) * 100, 2),
             "Hệ số lợi nhuận": round(lai.sum() / -lo.sum(), 2) if lo.sum() < 0 else None,
             "Sụt giảm tối đa (%, theo lệnh đóng)": round(sut, 2),

@@ -288,11 +288,14 @@ def _day_gan_nhat(B, j, k=3, xa=60):
 def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool = True, hai_khung: bool = False,
              hai_sto: bool = False, chi_macd_sto: bool = False, rui_ro_pct: float = 1.0, phi_pct: float = 0.03,
              von: float = 10_000, huong: str = "ca_hai", tp: str = "khong", muc_fibo: float | None = None,
-             khung_tp: str = "lenh", tp_min_r: float = 1.0, ict_tim: int = 300, lon_ngoai: list | None = None) -> dict:
+             khung_tp: str = "lenh", tp_min_r: float = 1.0, ict_tim: int = 300, lon_ngoai: list | None = None,
+             ict_sd: float | None = 1.0, chot_phan: float = 0.0, tp1_r: float = 1.0) -> dict:
     """Chạy chiến lược trên nến khung `khung` (df đã là khung đó). Trả về lệnh quá khứ + trạng thái HÔM NAY.
 
     tp: "khong" | "fibo" | "ict" (giống bot MT5 co_phieu/mt5/DongPhaADX.mq5); muc_fibo None = tự động
-    ("hồi ít thì lên nhiều"); khung_tp "lenh" (khung đang chạy) | "lon" (khung lớn kế tiếp)."""
+    ("hồi ít thì lên nhiều"); khung_tp "lenh" (khung đang chạy) | "lon" (khung lớn kế tiếp).
+    ICT: thanh khoản mạnh (EQH, đỉnh/đáy kỳ trước) → đỉnh/đáy chưa bị quét → chiếu SD −ict_sd (None = tắt).
+    chot_phan (0..1): chốt phần đó ở TP1 = giá vào + tp1_r × R rồi dời SL về hoà vốn, phần còn lại tới TP cuối."""
     tf = KHUNG_GIAY[khung]
     k0 = THANG.index(tf)
     D = _bars(df)
@@ -372,41 +375,61 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
     def muc_tp(s, B_, z, vao, stop):
         """TP (giá thật) tính bằng dữ liệu tới nến tín hiệu z; None nếu không có."""
         if tp not in ("fibo", "ict"):
-            return None
+            return None, None
         rui = abs(vao - stop)
         if khung_tp == "lon":
             zl = chi_so_lon[z]
             if zl is None:
-                return None
+                return None, None
             Q, k, zz = B_["lon0"], 2, zl
         else:
             Q, k, zz = B_["Q"], 3, z
-        f = _tp_fibo(Q, zz, k, s * vao, rui, muc_fibo, tp_min_r) if tp == "fibo" else \
-            _tp_ict(Q, zz, k, s * vao, rui, ict_tim, tp_min_r)
-        return None if f is None else s * f
+        if tp == "fibo":
+            f, loai = _tp_fibo(Q, zz, k, s * vao, rui, muc_fibo, tp_min_r), "Fibo"
+        else:
+            f, loai = _tp_ict2(Q, zz, k, s * vao, rui, ict_tim, tp_min_r, ict_sd,
+                               tf if khung_tp != "lon" else THANG[k0 + 1] if THANG[k0 + 1] != "M" else 2592000)
+        return (None, None) if f is None else (s * f, loai)
 
-    def dong(i, px, why):
+    def dong(i, px, why, phan=1.0):
         nonlocal cash, pos
-        pnl = pos["s"] * (px - pos["ep"]) * pos["q"] - (pos["ep"] + px) * pos["q"] * phi
+        q = pos["q"] * phan
+        phan_goc = q / pos.get("q0", pos["q"])                 # phần so với khối lượng ban đầu
+        pnl = pos["s"] * (px - pos["ep"]) * q - (pos["ep"] + px) * q * phi
         cash += pnl
         lenh.append({"lenh": "BUY" if pos["s"] > 0 else "SELL", "vao_luc": pd.to_datetime(D["t"][pos["ei"]], unit="s"),
                      "ra_luc": pd.to_datetime(D["t"][i], unit="s"), "gia_vao": pos["ep"], "gia_ra": px,
-                     "cat_lo": pos["stop"], "chot_loi": pos.get("tp"), "pct": pos["s"] * (px / pos["ep"] - 1) * 100 - 2 * phi * 100,
-                     "pnl": pnl, "ly_do": why, "ei": pos["ei"], "xi": i})
-        pos = None
+                     "cat_lo": pos.get("sl0", pos["stop"]), "chot_loi": pos.get("tp"), "pct": pos["s"] * (px / pos["ep"] - 1) * 100 - 2 * phi * 100,
+                     "pnl": pnl, "ly_do": why, "ei": pos["ei"], "xi": i, "phan": round(phan_goc, 6)})
+        if phan >= 1.0:
+            pos = None
+        else:
+            pos["q"] -= q
 
     for i in range(n):
         o = D["o"][i]
         if cho and cho["k"] == "dong" and pos:
             dong(i, o, cho["why"])
         elif cho and cho["k"] == "mo" and not pos and (o > cho["stop"] if cho["s"] > 0 else o < cho["stop"]):
-            pos = {"s": cho["s"], "ep": o, "q": cash * rui_ro_pct / 100 / abs(o - cho["stop"]), "stop": cho["stop"], "ei": i,
-                   "tp": muc_tp(cho["s"], L if cho["s"] > 0 else Sh, i - 1, o, cho["stop"])}
+            t_, loai_ = muc_tp(cho["s"], L if cho["s"] > 0 else Sh, i - 1, o, cho["stop"])
+            q0 = cash * rui_ro_pct / 100 / abs(o - cho["stop"])
+            pos = {"s": cho["s"], "ep": o, "q": q0, "q0": q0, "stop": cho["stop"], "ei": i,
+                   "tp": t_, "loai_tp": loai_, "sl0": cho["stop"],
+                   "tp1": (o + cho["s"] * tp1_r * abs(o - cho["stop"])) if chot_phan > 0 else None}
         cho = None
         if pos and (D["l"][i] < pos["stop"] if pos["s"] > 0 else D["h"][i] > pos["stop"]):
             dong(i, min(o, pos["stop"]) if pos["s"] > 0 else max(o, pos["stop"]), "Cắt lỗ")
+        if pos and pos.get("tp1") and (D["h"][i] >= pos["tp1"] if pos["s"] > 0 else D["l"][i] <= pos["tp1"]):
+            if pos.get("tp") and (pos["tp"] - pos["tp1"]) * pos["s"] <= 0:
+                pos["tp1"] = None                      # TP cuối gần hơn TP1 → bỏ chốt từng phần
+            else:
+                dong(i, max(o, pos["tp1"]) if pos["s"] > 0 else min(o, pos["tp1"]), f"Chốt {chot_phan:.0%} (TP1)",
+                     phan=chot_phan)
+                pos["tp1"] = None
+                pos["stop"] = max(pos["stop"], pos["ep"]) if pos["s"] > 0 else min(pos["stop"], pos["ep"])   # hoà vốn
         if pos and pos.get("tp") and (D["h"][i] >= pos["tp"] if pos["s"] > 0 else D["l"][i] <= pos["tp"]):
-            dong(i, max(o, pos["tp"]) if pos["s"] > 0 else min(o, pos["tp"]), "Chốt lời " + ("Fibo" if tp == "fibo" else "ICT"))
+            dong(i, max(o, pos["tp"]) if pos["s"] > 0 else min(o, pos["tp"]),
+                 "Chốt lời " + ("Fibo" if tp == "fibo" else f"ICT ({pos.get('loai_tp')})"))
         if i < n - 1 and i > 30:
             if pos:
                 if (L if pos["s"] > 0 else Sh)["ban"][i]:
@@ -508,6 +531,54 @@ def _tp_ict(Q, z, k, vao, rui, tim=300, min_r=1.0):
             continue
         tot = m if tot is None or m < tot else tot
     return tot
+
+
+def _tp_ict2(Q, z, k, vao, rui, tim=300, min_r=1.0, sd_muc=1.0, tf=86400):
+    """ICT nâng cấp (không gian giá của phía lệnh – mục tiêu phía trên). Trả về (TP, loại) hoặc (None, None).
+
+    (a) Thanh khoản: ưu tiên thanh khoản "mạnh" – đỉnh bằng nhau (EQH) chưa bị quét, đỉnh ngày/tuần/tháng trước chưa bị
+        quét – lấy mức gần nhất ≥ giá vào + min_r × R; không có thì đỉnh (pivot) gần nhất chưa bị quét.
+    (b) Không còn thanh khoản phía trên → chiếu "độ lệch chuẩn" của con sóng tạo điểm vào (A = đáy gần nhất đã xác nhận,
+        B = đỉnh cao nhất từ A tới nay): TP = B + x × (B − A), x = sd_muc rồi 2 / 2,5 / 4 nếu chưa đủ xa.
+    """
+    can = vao + min_r * rui
+    h, l = Q["h"], Q["l"]
+    # đỉnh (pivot) chưa bị quét
+    dinh = []
+    for p in range(z - k, max(k, z - tim) - 1, -1):
+        if _la_dinh(Q, p, k, z) and not (z > p and np.max(h[p + 1:z + 1]) > h[p]):
+            dinh.append((p, float(h[p])))
+    manh = []
+    lo = z - 13 if z >= 13 else 0
+    tol = 0.1 * float(np.mean(h[lo:z + 1] - l[lo:z + 1]))
+    for a in range(len(dinh)):                         # đỉnh bằng nhau
+        for b in range(a + 1, len(dinh)):
+            if abs(dinh[a][1] - dinh[b][1]) <= tol:
+                manh.append((max(dinh[a][1], dinh[b][1]), "EQH"))
+    ky = [(86400, "đỉnh ngày trước")] if tf < 86400 else ([(604800, "đỉnh tuần trước"), ("M", "đỉnh tháng trước")]
+                                                           if tf == 86400 else [("M", "đỉnh tháng trước")])
+    cat = {x: Q[x][:z + 1] for x in ("t", "o", "h", "l", "c")}
+    for buoc, ten in ky:                               # đỉnh kỳ trước chưa bị quét
+        G = _gop(cat, buoc)
+        if len(G["h"]) >= 2:
+            muc, bat_dau = float(G["h"][-2]), G["t"][-1]
+            sau = h[:z + 1][cat["t"] >= bat_dau]
+            if not len(sau) or np.max(sau) <= muc:
+                manh.append((muc, ten))
+    for ds in ([m for m in manh if m[0] >= can], [(m, "đỉnh chưa bị quét") for _, m in dinh if m >= can]):
+        if ds:
+            return min(ds, key=lambda x: x[0])
+    # (b) chiếu độ lệch chuẩn
+    ia = next((p for p in range(z - k, k - 1, -1) if _la_day(Q, p, k, z)), None)
+    if ia is None or not sd_muc:
+        return None, None
+    A, B = float(l[ia]), float(np.max(h[ia:z + 1]))
+    if B <= A:
+        return None, None
+    for x in sorted({sd_muc, 2.0, 2.5, 4.0}):
+        if x >= sd_muc and B + x * (B - A) >= can:
+            return B + x * (B - A), f"SD −{x:g}"
+    return None, None
 
 
 def bo_nen_chua_xong(df: pd.DataFrame, khung: str, bay_gio: float | None = None) -> pd.DataFrame:

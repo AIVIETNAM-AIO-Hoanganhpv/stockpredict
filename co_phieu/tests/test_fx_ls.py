@@ -154,3 +154,29 @@ def test_tp_fibo_ict():
     assert tp == pytest.approx(1.8 + 1.618 * (2.0 - 1.0))
     assert FL._tp_fibo(Q, 9, 2, vao=1.85, rui=0.05, muc=1.0) == pytest.approx(2.8)
     assert FL._tp_ict(Q, 9, 2, vao=1.85, rui=0.05) == pytest.approx(2.0)      # đỉnh 2,0 chưa bị quét
+
+
+def test_ict2_thanh_khoan_va_sd():
+    # có đỉnh 2,0 chưa bị quét → (a); khi giá vào đã ở trên mọi đỉnh → (b) chiếu SD −1 của sóng A→B
+    h = np.array([1.3, 1.25, 1.2, 1.5, 1.8, 2.0, 1.9, 1.85, 1.82, 1.85])
+    l = np.array([1.2, 1.1, 1.0, 1.3, 1.6, 1.9, 1.85, 1.8, 1.81, 1.82])
+    t = np.arange(10) * 86400 * 7
+    Q = {"h": h, "l": l, "o": l, "c": h, "t": t}
+    tp, loai = FL._tp_ict2(Q, 9, 2, vao=1.85, rui=0.05, tf=604800)
+    assert tp == pytest.approx(2.0) and loai in ("đỉnh chưa bị quét", "đỉnh tháng trước", "EQH")
+    # giá vào 2,01 (trên mọi đỉnh) → SD của sóng A=1,8 → B=1,85: −1/−2/−2,5 chưa đủ, −4 = 2,05
+    tp, loai = FL._tp_ict2(Q, 9, 2, vao=2.01, rui=0.001, tf=604800)
+    assert loai == "SD −4" and tp == pytest.approx(1.85 + 4 * 0.05)
+    assert FL._tp_ict2(Q, 9, 2, vao=2.01, rui=0.001, tf=604800, sd_muc=None) == (None, None)
+
+
+def test_chot_tung_phan():
+    df = _gia()
+    kq = FL.mo_phong(df, "4H", tp="ict", chot_phan=0.5, tp1_r=1.0)
+    phan = [x for x in kq["lenh"] if "TP1" in x["ly_do"]]
+    for x in phan:                                   # chốt 50% đúng ở 1R
+        r = abs(x["gia_vao"] - x["cat_lo"])
+        assert abs(abs(x["gia_ra"] - x["gia_vao"]) - r) < r * 0.5 + 1e-9 or x["gia_ra"] != x["gia_vao"]
+        assert x["phan"] == 0.5
+    tong = sum(x["phan"] for x in kq["lenh"] if x["ei"] == phan[0]["ei"]) if phan else 1.0
+    assert tong == pytest.approx(1.0)

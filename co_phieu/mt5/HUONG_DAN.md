@@ -34,11 +34,19 @@ Cùng luật với GreenView "Coin/Forex — Đồng pha + ADX, BUY & SELL" và 
 | Đo ở khung | Khung lệnh hoặc khung lớn kế tiếp | Khung lệnh |
 | TP tối thiểu (R) | TP phải xa ít nhất k × rủi ro, không đủ thì không đặt TP | 1 |
 | ICT: số nến tìm | Tìm đỉnh (BUY) / đáy (SELL) gần nhất **chưa bị quét** (thanh khoản) trong N nến | 300 |
+| ICT: SD khi hết thanh khoản | Không còn thanh khoản phía trên → chiếu "độ lệch chuẩn" −x của con sóng tạo điểm vào; 0 = tắt | 1 |
+| Chốt từng phần (%) | Chốt phần này ở TP1 rồi dời SL về hoà vốn, phần còn lại tới TP cuối; 0 = tắt | 0 |
+| TP1 (R) | TP1 = giá vào + k × rủi ro | 1 |
 | Cho phép tài khoản THẬT | Tắt = trên tài khoản thật chỉ hiện tín hiệu, không đặt lệnh | Tắt |
 
 - **Fibonacci:** sóng A (đáy) → B (đỉnh đã xác nhận) → C (đáy hồi sau B); TP = C + tỉ lệ × (B − A). SELL đối xứng.
-- **ICT:** TP = đỉnh gần nhất phía trên giá chưa bị giá vượt qua (buy-side liquidity); SELL: đáy gần nhất phía dưới
-  chưa bị quét (sell-side liquidity).
+- **ICT** (theo "draw on liquidity"):
+  (a) ưu tiên thanh khoản mạnh – **đỉnh bằng nhau (EQH)** chưa bị quét, **đỉnh ngày / tuần / tháng trước** chưa bị quét
+  (khung lệnh dưới D1: đỉnh ngày trước; D1: tuần & tháng trước; W1: tháng trước) – lấy mức gần nhất ≥ 1R; không có thì
+  đỉnh (pivot) gần nhất chưa bị quét; SELL đối xứng (đáy, sell-side liquidity).
+  (b) giá đã ở trên mọi đỉnh → **chiếu SD −1** (hoặc −2, −2,5, −4 nếu chưa đủ 1R): TP = B + x × (B − A), A = đáy gần
+  nhất đã xác nhận, B = đỉnh cao nhất từ A tới lúc vào lệnh.
+  (c) tuỳ chọn **chốt từng phần**: chốt X% ở TP1 (1R), dời SL về hoà vốn, phần còn lại chạy tới TP cuối.
 - Không có TP thì lệnh thoát khi: tín hiệu MACD+Sto ngược chiều ở khung lớn kế tiếp, giá cắt MA200 ngày ngược hướng,
   hoặc chạm SL.
 

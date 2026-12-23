@@ -48,6 +48,9 @@ input ENUM_FIBO     InpFibo     = FIBO_TU_DONG;// Mức Fibo (Tự động = h�
 input ENUM_KHUNG_TP InpKhungTP  = KHUNG_LENH;  // Đo sóng / thanh khoản ở khung
 input double        InpTpMinR   = 1.0;         // TP phải xa ít nhất k × rủi ro (R)
 input int           InpIctTim   = 300;         // ICT: số nến tìm đỉnh/đáy chưa bị quét
+input double        InpIctSD    = 1.0;         // ICT: hết thanh khoản → chiếu SD −x của con sóng (0 = tắt)
+input double        InpChotPhan = 0;           // Chốt từng phần ở TP1 (% khối lượng, 0 = tắt)
+input double        InpTp1R     = 1.0;         // TP1 = giá vào + k × R; chốt xong dời SL về hoà vốn
 
 input group "Khác"
 input bool       InpChoPhepThat = false;       // Cho phép đặt lệnh trên tài khoản THẬT
@@ -72,6 +75,8 @@ ENUM_TIMEFRAMES THANG[6] = {PERIOD_M15, PERIOD_H1, PERIOD_H4, PERIOD_D1, PERIOD_
 string          TEN[6]   = {"M15", "H1", "H4", "D1", "W1", "MN1"};
 int             g_k0     = -1;
 datetime        g_nenCuoi = 0;
+double          g_tp1     = 0;      // giá TP1 của lệnh đang mở (0 = không chốt từng phần)
+ulong           g_tp1Ve   = 0;      // vé lệnh đã chốt TP1
 
 //+------------------------------------------------------------------+
 bool ok(const double x)                    { return x != NA; }
@@ -364,36 +369,77 @@ bool TpFibo(const Bars &Q, const int k, const double vao, const double rui, doub
    return false;
   }
 
-// ICT: thanh khoản phía trên = đỉnh (pivot) gần nhất CHƯA bị quét, cao hơn giá vào ít nhất InpTpMinR × R
-bool TpIct(const Bars &Q, const int k, const double vao, const double rui, double &tp)
+// ICT nâng cấp (không gian giá của phía lệnh – mục tiêu phía trên):
+// (a) thanh khoản mạnh: đỉnh bằng nhau (EQH) chưa bị quét, đỉnh ngày/tuần/tháng trước chưa bị quét → mức gần nhất
+//     ≥ giá vào + InpTpMinR × R; không có thì đỉnh (pivot) gần nhất chưa bị quét;
+// (b) không còn thanh khoản phía trên → chiếu SD: TP = B + x × (B − A) (A = đáy gần nhất, B = đỉnh cao nhất từ A).
+// s = +1 (BUY) hoặc −1 (SELL, Q là giá đảo dấu); tfQ = khung của Q (để lấy đỉnh/đáy kỳ trước).
+bool TpIct(const Bars &Q, const int k, const double vao, const double rui, const int s, const ENUM_TIMEFRAMES tfQ,
+           double &tp, string &loai)
   {
    int z = Q.n - 1;
-   double tot = DBL_MAX;
+   double can = vao + InpTpMinR * rui;
+   double dm[]; int ds = 0;
+   ArrayResize(dm, 0);
    for(int p = z - k; p >= MathMax(k, z - InpIctTim); p--)
      {
       if(!LaDinh(Q, p, k, z)) continue;
-      double muc = Q.h[p];
-      if(muc < vao + InpTpMinR * rui) continue;
       bool quet = false;
-      for(int q = p + 1; q <= z; q++) if(Q.h[q] > muc) { quet = true; break; }
-      if(!quet && muc < tot) tot = muc;
+      for(int q = p + 1; q <= z; q++) if(Q.h[q] > Q.h[p]) { quet = true; break; }
+      if(!quet) { ArrayResize(dm, ds + 1); dm[ds++] = Q.h[p]; }
      }
-   if(tot == DBL_MAX) return false;
-   tp = tot;
-   return true;
+   double tb = 0; int lo = MathMax(0, z - 13);
+   for(int q = lo; q <= z; q++) tb += Q.h[q] - Q.l[q];
+   double tol = 0.1 * tb / (z - lo + 1);
+   double tot = DBL_MAX; loai = "";
+   for(int a = 0; a < ds; a++)
+      for(int b2 = a + 1; b2 < ds; b2++)
+         if(MathAbs(dm[a] - dm[b2]) <= tol) { double m = MathMax(dm[a], dm[b2]); if(m >= can && m < tot) { tot = m; loai = "EQH"; } }
+   ENUM_TIMEFRAMES ky[2]; string ten[2]; int nk = 0;
+   if(tfQ < PERIOD_D1) { ky[0] = PERIOD_D1; ten[0] = "đỉnh ngày trước"; nk = 1; }
+   else if(tfQ == PERIOD_D1) { ky[0] = PERIOD_W1; ten[0] = "đỉnh tuần trước"; ky[1] = PERIOD_MN1; ten[1] = "đỉnh tháng trước"; nk = 2; }
+   else { ky[0] = PERIOD_MN1; ten[0] = "đỉnh tháng trước"; nk = 1; }
+   for(int q = 0; q < nk; q++)
+     {
+      double m, nay;
+      if(s > 0) { m = iHigh(_Symbol, ky[q], 1); nay = iHigh(_Symbol, ky[q], 0); }
+      else      { m = -iLow(_Symbol, ky[q], 1); nay = -iLow(_Symbol, ky[q], 0); }
+      if(m != 0 && nay <= m && m >= can && m < tot) { tot = m; loai = ten[q]; }
+     }
+   if(tot == DBL_MAX)
+      for(int a = 0; a < ds; a++) if(dm[a] >= can && dm[a] < tot) { tot = dm[a]; loai = "đỉnh chưa bị quét"; }
+   if(tot != DBL_MAX) { tp = tot; return true; }
+   if(InpIctSD <= 0) return false;
+   int ia = -1;
+   for(int p = z - k; p >= k; p--) if(LaDay(Q, p, k, z)) { ia = p; break; }
+   if(ia < 0) return false;
+   double A = Q.l[ia], B = -DBL_MAX;
+   for(int q = ia; q <= z; q++) B = MathMax(B, Q.h[q]);
+   if(B <= A) return false;
+   double xs[4] = {0, 2.0, 2.5, 4.0};
+   xs[0] = InpIctSD;
+   for(int q = 0; q < 4; q++)
+     {
+      if(xs[q] < InpIctSD) continue;
+      tp = B + xs[q] * (B - A);
+      if(tp >= can) { loai = StringFormat("SD -%.1f", xs[q]); return true; }
+     }
+   return false;
   }
 
 bool TinhTp(const int s, const bool khungLenh, const Bars &X, const Bars &Xn, const Bars &B1, const Bars &B1n,
-            const double vaoQ, const double ruiQ, double &tpQ)
+            const double vaoQ, const double ruiQ, double &tpQ, string &loai)
   {
    bool fibo = (InpTP == TP_FIBO);
+   loai = fibo ? "Fibo" : "";
+   ENUM_TIMEFRAMES tf0 = (ENUM_TIMEFRAMES)_Period, tf1 = THANG[g_k0 + 1];
    if(khungLenh)
      {
-      if(s > 0) return fibo ? TpFibo(X, 3, vaoQ, ruiQ, tpQ) : TpIct(X, 3, vaoQ, ruiQ, tpQ);
-      return fibo ? TpFibo(Xn, 3, vaoQ, ruiQ, tpQ) : TpIct(Xn, 3, vaoQ, ruiQ, tpQ);
+      if(s > 0) return fibo ? TpFibo(X, 3, vaoQ, ruiQ, tpQ) : TpIct(X, 3, vaoQ, ruiQ, s, tf0, tpQ, loai);
+      return fibo ? TpFibo(Xn, 3, vaoQ, ruiQ, tpQ) : TpIct(Xn, 3, vaoQ, ruiQ, s, tf0, tpQ, loai);
      }
-   if(s > 0) return fibo ? TpFibo(B1, 2, vaoQ, ruiQ, tpQ) : TpIct(B1, 2, vaoQ, ruiQ, tpQ);
-   return fibo ? TpFibo(B1n, 2, vaoQ, ruiQ, tpQ) : TpIct(B1n, 2, vaoQ, ruiQ, tpQ);
+   if(s > 0) return fibo ? TpFibo(B1, 2, vaoQ, ruiQ, tpQ) : TpIct(B1, 2, vaoQ, ruiQ, s, tf1, tpQ, loai);
+   return fibo ? TpFibo(B1n, 2, vaoQ, ruiQ, tpQ) : TpIct(B1n, 2, vaoQ, ruiQ, s, tf1, tpQ, loai);
   }
 
 //+------------------------------------------------------------------+
@@ -466,8 +512,29 @@ int OnInit()
 
 void OnDeinit(const int reason) { Comment(""); }
 
+// Chốt từng phần ở TP1 rồi dời SL về hoà vốn (kiểm tra mỗi tick)
+void KiemTp1()
+  {
+   if(g_tp1 == 0) return;
+   ulong ve; int phia;
+   if(!ViThe(ve, phia)) { g_tp1 = 0; return; }
+   if(g_tp1Ve == ve) return;
+   double gia = phia > 0 ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+   if(phia > 0 ? gia < g_tp1 : gia > g_tp1) return;
+   if(!PositionSelectByTicket(ve)) return;
+   double vol = PositionGetDouble(POSITION_VOLUME), buoc = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
+   double lmin = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN);
+   double phan = MathFloor(vol * InpChotPhan / 100.0 / buoc + 1e-9) * buoc;
+   double ep = PositionGetDouble(POSITION_PRICE_OPEN), tp = PositionGetDouble(POSITION_TP);
+   g_tp1Ve = ve;
+   if(phan >= lmin && vol - phan >= lmin) trade.PositionClosePartial(ve, phan);
+   trade.PositionModify(ve, NormalizeDouble(ep, _Digits), tp);
+   Print("Chốt ", DoubleToString(phan, 2), " lot ở TP1, dời SL về hoà vốn");
+  }
+
 void OnTick()
   {
+   KiemTp1();
    datetime t0 = iTime(_Symbol, _Period, 0);
    if(t0 == 0 || t0 == g_nenCuoi) return;
    g_nenCuoi = t0;
@@ -574,12 +641,12 @@ void XuLyNenMoi()
          double vao = s > 0 ? SymbolInfoDouble(_Symbol, SYMBOL_ASK) : SymbolInfoDouble(_Symbol, SYMBOL_BID);
          if(s > 0 ? !(vao > st) : !(vao < st)) continue;           // giá mở đã vượt SL → bỏ
          // TP
-         double tp = 0, tpQ;
+         double tp = 0, tpQ; string loaiTp = "";
          if(InpTP != TP_KHONG)
            {
             bool coTp = false;
             double vaoQ = s * vao, ruiQ = MathAbs(vao - st);
-            coTp = TinhTp(s, InpKhungTP == KHUNG_LENH, X, Xn, B1, B1n, vaoQ, ruiQ, tpQ);
+            coTp = TinhTp(s, InpKhungTP == KHUNG_LENH, X, Xn, B1, B1n, vaoQ, ruiQ, tpQ, loaiTp);
             if(coTp) tp = s * tpQ;
            }
          double dung = SymbolInfoInteger(_Symbol, SYMBOL_TRADE_STOPS_LEVEL) * _Point;
@@ -592,8 +659,15 @@ void XuLyNenMoi()
          if(lot <= 0) break;
          if(!DuocDatLenh()) { trangThai = "TÍN HIỆU (không đặt – tài khoản thật): " + trangThai; break; }
          st = NormalizeDouble(st, _Digits); tp = tp != 0 ? NormalizeDouble(tp, _Digits) : 0;
-         bool kq = s > 0 ? trade.Buy(lot, _Symbol, 0, st, tp, "DongPha BUY") : trade.Sell(lot, _Symbol, 0, st, tp, "DongPha SELL");
+         bool kq = s > 0 ? trade.Buy(lot, _Symbol, 0, st, tp, "DongPha BUY " + loaiTp) : trade.Sell(lot, _Symbol, 0, st, tp, "DongPha SELL " + loaiTp);
          if(!kq) Print("Lỗi đặt lệnh: ", trade.ResultRetcode(), " ", trade.ResultRetcodeDescription());
+         else if(InpChotPhan > 0)
+           {                                         // nhớ TP1 để chốt từng phần
+            double ep = trade.ResultPrice() > 0 ? trade.ResultPrice() : vao;
+            g_tp1 = ep + s * InpTp1R * MathAbs(ep - st);
+            if(tp != 0 && (tp - g_tp1) * s <= 0) g_tp1 = 0;   // TP cuối gần hơn TP1 → không chốt từng phần
+            g_tp1Ve = 0;
+           }
          break;
         }
      }
