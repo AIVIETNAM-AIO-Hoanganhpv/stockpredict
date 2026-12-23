@@ -75,3 +75,17 @@ mỗi khi có tín hiệu Tăng/Giảm.
 - Kết quả backtest tốt trong quá khứ **không đảm bảo** sẽ có lãi trong tương lai. Hãy thử trên nhiều mã và nhiều khung thời gian.
 - File này mới được kiểm tra cú pháp trên máy, **chưa chạy thử trên TradingView thật**. Nếu TradingView báo lỗi, hãy chụp
   màn hình dòng lỗi gửi lại để sửa.
+
+## Đồng pha + ADX – BUY & SELL (`dong_pha_adx_buy_sell.pine`)
+
+Bản TradingView của bot MT5 `co_phieu/mt5/DongPhaADX.mq5` (cùng luật với GreenView và web app).
+
+1. TradingView → **Pine Editor** (dưới biểu đồ) → xoá nội dung mẫu → dán toàn bộ file → **Save** → **Add to chart**.
+2. Chọn mã (VD CAPITALCOM:NAS100, OANDA:EURUSD) và **khung lệnh 15p / 1g / 4g / 1N / 1T**.
+3. Mở tab **Strategy Tester** (dưới biểu đồ): *Overview* (lãi/lỗ, sụt giảm), *Performance Summary*, *List of Trades*.
+4. Bấm ⚙ cạnh tên chiến lược trên biểu đồ để chỉnh: hướng, ADX, lọc MA200, **cách chốt lời (Không / Fibonacci / ICT)**,
+   SD, **chốt từng phần ở TP1**, rủi ro % mỗi lệnh, ngày bắt đầu backtest.
+5. Bảng góc phải: hôm nay đang BUY/SELL/đứng ngoài và từng điều kiện ✔/✖. Đường đỏ = SL, xanh = TP, xanh nhạt = TP1.
+
+Lưu ý: TradingView chỉ backtest trên số nến tải được theo gói tài khoản; tín hiệu thoát theo khung lớn có thể trễ 1 nến
+so với bot MT5. Kiểm định của StockPredict: chưa có lợi thế – chỉ để thử nghiệm.

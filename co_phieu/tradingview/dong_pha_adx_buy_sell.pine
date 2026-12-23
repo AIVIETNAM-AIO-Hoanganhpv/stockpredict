@@ -1,0 +1,344 @@
+// Đồng pha + ADX, BUY & SELL – bản TradingView của bot MT5 DongPhaADX.mq5 (cùng luật với GreenView và web app).
+//
+// Cách dùng: TradingView → Pine Editor → dán toàn bộ file → "Add to chart" → tab "Strategy Tester".
+// Khung biểu đồ = khung lệnh: 15p, 1g, 4g, 1N hoặc 1T (tự đọc 2 khung lớn hơn: 4g → 1N + 1T, 1N → 1T + 1Th…).
+//
+// BUY khi: khung biểu đồ + 2 khung lớn kế tiếp cùng TĂNG (≥ 2/3: đỉnh/đáy cao dần · MACD 12-26-9 > tín hiệu ·
+//   Sto 13-13-5 %K > %D); ADX(14) khung lớn kế tiếp ≥ 25 với DI+ > DI−; giá đóng cửa ngày trên MA200 ngày;
+//   nến tăng + MACD+Sto Mua1/Mua2 (Sto ngắn 8-5-3, Sto dài 13-13-5) hoặc MA5 cắt lên MA10.
+// SELL = đúng luật đó áp lên giá ĐẢO DẤU (đối xứng). SL: đáy/đỉnh gần nhất (tối đa 3 ATR).
+// Thoát: tín hiệu MACD+Sto ngược chiều ở khung lớn kế tiếp, giá cắt MA200 ngày ngược hướng, SL hoặc TP.
+// TP: Không / Fibonacci (hồi ít thì lên nhiều) / ICT (thanh khoản mạnh → đỉnh chưa bị quét → chiếu SD), chốt từng phần.
+// Khối lượng: rủi ro % vốn mỗi lệnh (như cBot).
+//
+// Khác bot MT5 một chút: tín hiệu khung lớn chỉ có sau khi nến lớn đóng nên lệnh thoát theo khung lớn có thể trễ 1 nến;
+// nến tuần/tháng theo TradingView. ⚠ Kiểm định (StockPredict): chưa có lợi thế – chỉ để thử nghiệm, không phải lời khuyên.
+
+//@version=6
+strategy("Đồng pha + ADX – BUY & SELL", shorttitle="DongPhaADX", overlay=true, initial_capital=10000, currency=currency.USD, default_qty_type=strategy.fixed, default_qty_value=1, commission_type=strategy.commission.percent, commission_value=0.03, pyramiding=0, max_labels_count=500, max_lines_count=500, max_bars_back=1000)
+
+// ───────────────────────────── Cài đặt ─────────────────────────────
+grpS = "Chiến lược"
+huong     = input.string("BUY và SELL", "Hướng", options=["BUY và SELL", "Chỉ BUY", "Chỉ SELL"], group=grpS)
+haiKhung  = input.bool(false, "Đồng pha 2 khung (bỏ khung lớn nhất)", group=grpS)
+adxMin    = input.float(25, "ADX khung lớn kế tiếp tối thiểu (0 = tắt)", minval=0, group=grpS)
+locMA     = input.bool(true, "Lọc MA200 ngày", group=grpS)
+haiSto    = input.bool(false, "Xu hướng cần cả Sto 8-5-3 và 13-13-5", group=grpS)
+chiMS     = input.bool(false, "Chỉ vào theo MACD+Sto (bỏ MA5/10)", group=grpS)
+tuNgay    = input.time(timestamp(2015, 1, 1, 0, 0), "Backtest từ ngày", group=grpS)
+
+grpR = "Khối lượng"
+ruiRo     = input.float(1.0, "Rủi ro mỗi lệnh (% vốn)", minval=0.1, step=0.1, group=grpR)
+
+grpT = "Chốt lời (TP)"
+cachTP    = input.string("ICT", "Cách chốt lời", options=["Không", "Fibonacci", "ICT"], group=grpT)
+mucFibo   = input.string("Tự động", "Mức Fibo", options=["Tự động", "1.0", "1.272", "1.618", "2.0"], group=grpT)
+tpMinR    = input.float(1.0, "TP phải xa ít nhất k × R", minval=0, step=0.25, group=grpT)
+ictTim    = input.int(300, "ICT: số nến tìm đỉnh/đáy chưa bị quét", minval=20, maxval=900, group=grpT)
+ictSD     = input.float(1.0, "ICT: hết thanh khoản → chiếu SD −x (0 = tắt)", minval=0, step=0.5, group=grpT)
+chotPhan  = input.float(0, "Chốt từng phần ở TP1 (% khối lượng, 0 = tắt)", minval=0, maxval=90, step=10, group=grpT)
+tp1R      = input.float(1.0, "TP1 = giá vào + k × R (chốt xong dời SL hoà vốn)", minval=0.25, step=0.25, group=grpT)
+veBang    = input.bool(true, "Hiện bảng điều kiện", group=grpT)
+
+// ───────────────────────────── Khung lớn ─────────────────────────────
+giay = timeframe.in_seconds(timeframe.period)
+k0 = giay <= 900 ? 0 : giay <= 3600 ? 1 : giay <= 14400 ? 2 : giay <= 86400 ? 3 : giay <= 604800 ? 4 : 5
+tfTen(int i) => i == 0 ? "15" : i == 1 ? "60" : i == 2 ? "240" : i == 3 ? "D" : i == 4 ? "W" : "M"
+tf1 = tfTen(math.min(k0 + 1, 5))
+tf2 = tfTen(math.min(k0 + 2, 5))
+coB2 = not haiKhung and k0 + 2 <= 5
+
+// ───────────────────────────── Hàm ─────────────────────────────
+// Khung TĂNG: đủ ≥ 2/3 (đỉnh/đáy cao dần · MACD > tín hiệu · Sto 13-13-5 %K > %D). Giá đảo dấu → khung GIẢM.
+xuHuong(float o, float h, float l, float c, int k, bool hai) =>
+    ph = ta.pivothigh(h, k, k)
+    pl = ta.pivotlow(l, k, k)
+    h1 = ta.valuewhen(not na(ph), ph, 0)
+    h2 = ta.valuewhen(not na(ph), ph, 1)
+    l1 = ta.valuewhen(not na(pl), pl, 0)
+    l2 = ta.valuewhen(not na(pl), pl, 1)
+    caoDan = not na(h2) and not na(l2) and h1 > h2 and l1 > l2
+    m = ta.ema(c, 12) - ta.ema(c, 26)
+    sg = ta.ema(m, 9)
+    K = ta.sma(ta.stoch(c, h, l, 13), 13)
+    D = ta.sma(K, 5)
+    Kn = ta.sma(ta.stoch(c, h, l, 8), 5)
+    Dn = ta.sma(Kn, 3)
+    sto = K > D and (not hai or Kn > Dn)
+    (caoDan ? 1 : 0) + (m > sg ? 1 : 0) + (sto ? 1 : 0) >= 2
+
+// Tín hiệu MACD + Sto (slide khoá học): [Mua1, Mua2, Bán]
+macdSto(float o, float h, float l, float c) =>
+    sk = ta.sma(ta.stoch(c, h, l, 8), 5)
+    sd = ta.sma(sk, 3)
+    lk = ta.sma(ta.stoch(c, h, l, 13), 13)
+    ld = ta.sma(lk, 5)
+    m = ta.ema(c, 12) - ta.ema(c, 26)
+    sg = ta.ema(m, 9)
+    hi = m - sg
+    bull = c > o
+    bear = c < o
+    sXU = ta.crossover(sk, sd)
+    sXD = ta.crossunder(sk, sd)
+    lXU = ta.crossover(lk, ld)
+    lXD = ta.crossunder(lk, ld)
+    somMua = hi < 0 and hi > hi[1] and hi[1] > hi[2]
+    somBan = hi > 0 and hi < hi[1] and hi[1] < hi[2]
+    chamBan = math.abs(lk - ld) <= 2 or lXD or lXD[1]
+    haiLen = (sXU and (lXU or lXU[1])) or (lXU and sXU[1])
+    haiXuong = (sXD and (lXD or lXD[1])) or (lXD and sXD[1])
+    macdXuong = m < sg and ta.barssince(ta.crossunder(m, sg)) < 10
+    [bull and sXU and somMua, bull and haiLen, bear and ((sXD and somBan) or haiXuong or (sXD and somBan and chamBan) or (sXD and chamBan and macdXuong))]
+
+// MA5 cắt lên MA10 trong ≤ 3 nến, giá trên cả hai
+catMA(float c) =>
+    m5 = ta.sma(c, 5)
+    m10 = ta.sma(c, 10)
+    tren = m5 > m10
+    vuaCat = (tren and not tren[1]) or (tren and tren[1] and not tren[2]) or (tren and tren[1] and tren[2] and not tren[3])
+    vuaCat and c > m5 and c > m10
+
+// Giá theo phía lệnh: sg = 1 (BUY, giá thật) hoặc −1 (SELL, giá đảo dấu: cao' = −thấp, thấp' = −cao).
+// Dùng thẳng high/low toàn cục nên gọi trong if/for vẫn đúng lịch sử nến.
+hQ(int sg, int i) => sg > 0 ? high[i] : -low[i]
+lQ(int sg, int i) => sg > 0 ? low[i] : -high[i]
+laDinh(int sg, int p) =>
+    bool la = true
+    for q = p - 3 to p + 3
+        if q != p and hQ(sg, q) > hQ(sg, p)
+            la := false
+            break
+    la
+laDay(int sg, int p) =>
+    bool la = true
+    for q = p - 3 to p + 3
+        if q != p and lQ(sg, q) < lQ(sg, p)
+            la := false
+            break
+    la
+
+// Đáy gần nhất đã xác nhận (3 nến mỗi bên, trong 60 nến) thấp hơn giá; không có → đáy thấp nhất 10 nến
+dayGanNhat(int sg) =>
+    c = sg * close
+    float kq = na
+    for p = 3 to 59
+        if laDay(sg, p) and lQ(sg, p) < c
+            kq := lQ(sg, p)
+            break
+    if na(kq)
+        float mn = lQ(sg, 0)
+        for q = 1 to 9
+            mn := math.min(mn, lQ(sg, q))
+        kq := mn < c ? mn : na
+    kq
+
+// Fibonacci: A (đáy) → B (đỉnh đã xác nhận) → C (đáy hồi sau B); TP = C + tỉ lệ × (B − A)
+tpFibo(int sg, float vao, float rui) =>
+    float tp = na
+    int ib = na
+    for p = 3 to 300
+        if laDinh(sg, p)
+            ib := p
+            break
+    if not na(ib)
+        int ia = na
+        for p = ib + 1 to ib + 300
+            if laDay(sg, p)
+                ia := p
+                break
+        if not na(ia)
+            A = lQ(sg, ia)
+            B = hQ(sg, ib)
+            float C = lQ(sg, 0)
+            for q = 1 to math.max(ib - 1, 1)
+                C := math.min(C, lQ(sg, q))
+            if B > A and C >= A
+                sau = (B - C) / (B - A)
+                tl0 = sau < 0.441 ? 1.618 : sau < 0.691 ? 1.272 : 1.0
+                if mucFibo != "Tự động"
+                    x = str.tonumber(mucFibo)
+                    tp := C + x * (B - A) >= vao + tpMinR * rui ? C + x * (B - A) : na
+                else
+                    for x in array.from(1.0, 1.272, 1.618, 2.0, 2.618)
+                        if x >= tl0 and C + x * (B - A) >= vao + tpMinR * rui
+                            tp := C + x * (B - A)
+                            break
+    tp
+
+// ICT: (a) thanh khoản mạnh (đỉnh bằng nhau EQH chưa bị quét, đỉnh kỳ trước chưa bị quét) → đỉnh chưa bị quét;
+//      (b) hết thanh khoản phía trên → chiếu SD: B + x × (B − A)
+tpIct(int sg, float vao, float rui, float tol, float dinhKy1, float dinhKy1Nay, float dinhKy2, float dinhKy2Nay) =>
+    can = vao + tpMinR * rui
+    float manh = na
+    float yeu = na
+    float caoSau = hQ(sg, 0)
+    float truoc = na
+    for p = 1 to ictTim
+        if p > 3 and laDinh(sg, p) and hQ(sg, p) >= caoSau
+            if hQ(sg, p) >= can
+                yeu := na(yeu) ? hQ(sg, p) : math.min(yeu, hQ(sg, p))
+                if not na(truoc) and math.abs(truoc - hQ(sg, p)) <= tol
+                    m = math.max(truoc, hQ(sg, p))
+                    manh := na(manh) ? m : math.min(manh, m)
+            truoc := hQ(sg, p)
+        caoSau := math.max(caoSau, hQ(sg, p))
+    if not na(dinhKy1) and dinhKy1Nay <= dinhKy1 and dinhKy1 >= can
+        manh := na(manh) ? dinhKy1 : math.min(manh, dinhKy1)
+    if not na(dinhKy2) and dinhKy2Nay <= dinhKy2 and dinhKy2 >= can
+        manh := na(manh) ? dinhKy2 : math.min(manh, dinhKy2)
+    float tp = not na(manh) ? manh : yeu
+    if na(tp) and ictSD > 0
+        int ia = na
+        for p = 3 to 300
+            if laDay(sg, p)
+                ia := p
+                break
+        if not na(ia)
+            A = lQ(sg, ia)
+            float B = hQ(sg, 0)
+            for q = 1 to ia
+                B := math.max(B, hQ(sg, q))
+            if B > A
+                for x in array.from(ictSD, 2.0, 2.5, 4.0)
+                    if x >= ictSD and B + x * (B - A) >= can
+                        tp := B + x * (B - A)
+                        break
+    tp
+
+// giá trị của nến đã đóng trước đó (dùng trong request.security để không vẽ lại)
+xuHuongTruoc(float o, float h, float l, float c, bool hai) =>
+    v = xuHuong(o, h, l, c, 2, hai)
+    v[1]
+dmiTruoc() =>
+    [p, m, a] = ta.dmi(14, 14)
+    [p[1], m[1], a[1]]
+ma200Truoc() =>
+    v = close - ta.sma(close, 200)
+    v[1]
+
+// ───────────────────────────── Tính toán ─────────────────────────────
+// khung biểu đồ (giá thật = phía BUY, giá đảo dấu = phía SELL)
+upL = xuHuong(open, high, low, close, 3, haiSto)
+upS = xuHuong(-open, -low, -high, -close, 3, haiSto)
+// khung lớn: nến ĐÃ ĐÓNG gần nhất (không vẽ lại)
+u1L = request.security(syminfo.tickerid, tf1, xuHuongTruoc(open, high, low, close, haiSto), lookahead=barmerge.lookahead_on)
+u1S = request.security(syminfo.tickerid, tf1, xuHuongTruoc(-open, -low, -high, -close, haiSto), lookahead=barmerge.lookahead_on)
+u2Lr = request.security(syminfo.tickerid, tf2, xuHuongTruoc(open, high, low, close, haiSto), lookahead=barmerge.lookahead_on)
+u2L = coB2 ? u2Lr : true
+u2Sr = request.security(syminfo.tickerid, tf2, xuHuongTruoc(-open, -low, -high, -close, haiSto), lookahead=barmerge.lookahead_on)
+u2S = coB2 ? u2Sr : true
+[diP, diM, adxV] = request.security(syminfo.tickerid, tf1, dmiTruoc(), lookahead=barmerge.lookahead_on)
+adxL = adxMin <= 0 or (adxV >= adxMin and diP > diM)
+adxS = adxMin <= 0 or (adxV >= adxMin and diM > diP)
+// MA200 ngày (khung tuần: MA40 tuần)
+lechNgay = request.security(syminfo.tickerid, "D", ma200Truoc(), lookahead=barmerge.lookahead_on)
+ma200 = ta.sma(close, 200)
+ma40 = ta.sma(close, 40)
+lech = not locMA ? na : k0 == 3 ? close - ma200 : k0 == 4 ? close - ma40 : lechNgay
+chungL = na(lech) or lech > 0
+chungS = na(lech) or lech < 0
+// tín hiệu khung biểu đồ
+[m1L, m2L, bnL] = macdSto(open, high, low, close)
+[m1S, m2S, bnS] = macdSto(-open, -low, -high, -close)
+tinL = close > open and (m1L or m2L or (not chiMS and cat5L))
+tinS = close < open and (m1S or m2S or (not chiMS and cat5S))
+vaoL = upL and u1L and u2L and tinL and adxL and chungL
+vaoS = upS and u1S and u2S and tinS and adxS and chungS
+// tín hiệu thoát: MACD+Sto ngược chiều ở nến khung lớn kế tiếp vừa đóng
+[a1, a2, banL1] = request.security(syminfo.tickerid, tf1, macdSto(open, high, low, close), lookahead=barmerge.lookahead_off)
+[b1, b2, banS1] = request.security(syminfo.tickerid, tf1, macdSto(-open, -low, -high, -close), lookahead=barmerge.lookahead_off)
+moiNenLon = ta.change(time(tf1)) != 0
+banL = moiNenLon and banL1[1]
+banS = moiNenLon and banS1[1]
+atr14 = ta.rma(ta.tr(true), 14)
+tolIct = 0.1 * ta.sma(high - low, 14)
+cat5L = catMA(close)
+cat5S = catMA(-close)
+// đỉnh/đáy kỳ trước cho ICT: khung < 1N → ngày trước; 1N → tuần & tháng trước; 1T → tháng trước
+kyA = k0 < 3 ? "D" : k0 == 3 ? "W" : "M"
+kyB = k0 == 3 ? "M" : ""
+[hA1, hA0, lA1, lA0] = request.security(syminfo.tickerid, kyA, [high[1], high, low[1], low], lookahead=barmerge.lookahead_on)
+[hB1, hB0, lB1, lB0] = request.security(syminfo.tickerid, kyB == "" ? "M" : kyB, [high[1], high, low[1], low], lookahead=barmerge.lookahead_on)
+dangChay = time >= tuNgay
+
+// ───────────────────────────── Lệnh ─────────────────────────────
+var float slHienTai = na
+var float tpHienTai = na
+var float tp1Gia = na
+var bool daTp1 = false
+var float giaVao = na
+var int phia = 0
+dongVuaRoi = false
+
+if strategy.position_size != 0
+    if (strategy.position_size > 0 and banL) or (strategy.position_size < 0 and banS)
+        strategy.close_all(comment="Tín hiệu ngược khung lớn")
+        dongVuaRoi := true
+    else if (strategy.position_size > 0 and not chungL) or (strategy.position_size < 0 and not chungS)
+        strategy.close_all(comment="Xu hướng chung đảo")
+        dongVuaRoi := true
+
+if strategy.position_size == 0 and not dongVuaRoi and dangChay and barstate.isconfirmed
+    for s = 0 to 1
+        sg = s == 0 ? 1 : -1
+        if (sg > 0 and huong == "Chỉ SELL") or (sg < 0 and huong == "Chỉ BUY")
+            continue
+        if not (sg > 0 ? vaoL : vaoS)
+            continue
+        stQ = dayGanNhat(sg)
+        if na(stQ)
+            continue
+        st = sg > 0 ? math.max(stQ, close - 3 * atr14) : math.min(-stQ, close + 3 * atr14)
+        rui = math.abs(close - st)
+        if rui <= 0
+            continue
+        float tp = na
+        if cachTP == "Fibonacci"
+            tq = tpFibo(sg, sg * close, rui)
+            tp := na(tq) ? na : sg * tq
+        else if cachTP == "ICT"
+            tq = sg > 0 ? tpIct(sg, close, rui, tolIct, hA1, hA0, kyB == "" ? na : hB1, hB0) : tpIct(sg, -close, rui, tolIct, -lA1, -lA0, kyB == "" ? na : -lB1, -lB0)
+            tp := na(tq) ? na : sg * tq
+        qty = strategy.equity * ruiRo / 100 / (rui * syminfo.pointvalue)
+        strategy.entry(sg > 0 ? "BUY" : "SELL", sg > 0 ? strategy.long : strategy.short, qty=qty)
+        slHienTai := st
+        tpHienTai := tp
+        giaVao := close
+        phia := sg
+        daTp1 := false
+        tp1Gia := chotPhan > 0 ? close + sg * tp1R * rui : na
+        if not na(tp) and not na(tp1Gia) and (tp - tp1Gia) * sg <= 0
+            tp1Gia := na
+        break
+
+// chốt từng phần ở TP1, rồi dời SL về hoà vốn
+if strategy.position_size != 0 and not daTp1 and not na(tp1Gia)
+    if (phia > 0 and high >= tp1Gia) or (phia < 0 and low <= tp1Gia)
+        daTp1 := true
+        slHienTai := strategy.position_avg_price
+idL = phia > 0 ? "BUY" : "SELL"
+if strategy.position_size != 0
+    if not daTp1 and not na(tp1Gia)
+        strategy.exit("TP1", idL, qty_percent=chotPhan, limit=tp1Gia, stop=slHienTai, comment_profit="Chốt TP1", comment_loss="Cắt lỗ")
+    strategy.exit("Thoát", idL, stop=slHienTai, limit=tpHienTai, comment_profit=cachTP == "ICT" ? "Chốt lời ICT" : "Chốt lời Fibo", comment_loss=daTp1 ? "Hoà vốn" : "Cắt lỗ")
+
+// ───────────────────────────── Vẽ ─────────────────────────────
+plot(strategy.position_size != 0 ? slHienTai : na, "SL", color=color.red, style=plot.style_linebr, linewidth=2)
+plot(strategy.position_size != 0 ? tpHienTai : na, "TP", color=color.teal, style=plot.style_linebr, linewidth=2)
+plot(strategy.position_size != 0 and not daTp1 ? tp1Gia : na, "TP1", color=color.aqua, style=plot.style_linebr)
+plotshape(vaoL and strategy.position_size == 0, "Tín hiệu BUY", shape.triangleup, location.belowbar, color.new(color.blue, 30), size=size.tiny)
+plotshape(vaoS and strategy.position_size == 0, "Tín hiệu SELL", shape.triangledown, location.abovebar, color.new(color.fuchsia, 30), size=size.tiny)
+
+dau(bool v) => v ? "✔" : "✖"
+var table bang = table.new(position.top_right, 2, 4, bgcolor=color.new(color.black, 20), border_width=1)
+if veBang and barstate.islast
+    ten0 = tfTen(k0)
+    tieuDe = strategy.position_size > 0 ? "ĐANG BUY" : strategy.position_size < 0 ? "ĐANG SELL" : vaoL ? "BUY (nến tới)" : vaoS ? "SELL (nến tới)" : "ĐỨNG NGOÀI"
+    table.cell(bang, 0, 0, "Hôm nay", text_color=color.white)
+    table.cell(bang, 1, 0, tieuDe, text_color=strategy.position_size > 0 or vaoL ? color.lime : strategy.position_size < 0 or vaoS ? color.red : color.gray)
+    table.cell(bang, 0, 1, "BUY", text_color=color.white)
+    table.cell(bang, 1, 1, ten0 + dau(upL) + " " + tf1 + dau(u1L) + (coB2 ? " " + tf2 + dau(u2L) : "") + " ADX" + dau(adxL) + " MA" + dau(chungL) + " TH" + dau(tinL), text_color=color.white)
+    table.cell(bang, 0, 2, "SELL", text_color=color.white)
+    table.cell(bang, 1, 2, ten0 + dau(upS) + " " + tf1 + dau(u1S) + (coB2 ? " " + tf2 + dau(u2S) : "") + " ADX" + dau(adxS) + " MA" + dau(chungS) + " TH" + dau(tinS), text_color=color.white)
+    table.cell(bang, 0, 3, "ADX " + tf1, text_color=color.white)
+    table.cell(bang, 1, 3, str.tostring(adxV, "#.0") + "  (DI+ " + str.tostring(diP, "#.0") + " / DI− " + str.tostring(diM, "#.0") + ")", text_color=color.white)
