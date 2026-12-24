@@ -221,8 +221,8 @@
    "luc": null
   },
   "SOLUSD|1H": {
-   "trang_thai": "ĐỨNG NGOÀI",
-   "lenh": null,
+   "trang_thai": "ĐANG BUY",
+   "lenh": "BUY",
    "luc": null
   },
   "SOLUSD|4H": {
@@ -302,5 +302,5 @@
   "VIW|M|BÁN 30% (giá mới chạy 1 nhịp khung nhỏ)",
   "TNT|M|BÁN 30% (giá mới chạy 1 nhịp khung nhỏ)"
  ],
- "tom_tat": "2026-12-23"
+ "tom_tat": "2026-12-24"
 }
