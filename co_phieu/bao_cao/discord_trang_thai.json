@@ -166,8 +166,8 @@
    "luc": null
   },
   "BTCUSD|4H": {
-   "trang_thai": "ĐANG SELL",
-   "lenh": "SELL",
+   "trang_thai": "ĐỨNG NGOÀI",
+   "lenh": null,
    "luc": null
   },
   "BTCUSD|D": {
@@ -246,8 +246,8 @@
    "luc": null
   },
   "XRPUSD|4H": {
-   "trang_thai": "ĐANG SELL",
-   "lenh": "SELL",
+   "trang_thai": "ĐỨNG NGOÀI",
+   "lenh": null,
    "luc": null
   },
   "XRPUSD|D": {
