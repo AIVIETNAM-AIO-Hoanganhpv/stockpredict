@@ -343,8 +343,18 @@ def _tai(ma: str, khung: str) -> pd.DataFrame:
             except Exception as e:
                 loi.append(f"MT5: {e}")
     if loai == "vn":
+        from . import ssi                     # SSI FastConnect (nếu có key trên máy) → Vietcap → VNDirect → vnstock
+        if ssi.co_ssi() and khung in ("D", "1H", "15m", "4H"):
+            try:
+                df = ssi.tai(ma, khung)
+                NGUON[(ma, khung)] = "SSI"
+                return df
+            except Exception as e:
+                loi.append(f"SSI: {e}")
         try:
-            return _vci(ma, khung)
+            df = _vci(ma, khung)
+            NGUON[(ma, khung)] = "Vietcap"
+            return df
         except Exception as e:
             loi.append(f"Vietcap: {e}")
         try:

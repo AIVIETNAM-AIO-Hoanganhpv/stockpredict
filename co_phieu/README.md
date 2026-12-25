@@ -303,3 +303,15 @@ Bản web online (Streamlit Cloud) và GitHub Actions chạy trên Linux nên KH
   Tin gửi từ máy ghi `[MT5]`, từ GitHub ghi `[GitHub · Yahoo]`; chạy cả hai có thể nhận tin trùng (giá 2 nguồn lệch nhỏ).
 - Báo: lệnh BUY/SELL mới hoặc đóng lệnh (forex/vàng/coin, khung 1H/4H/D/W), pha thị trường VN đổi, tín hiệu LEVEL 1
   cổ phiếu VN (tuần/tháng), tóm tắt mỗi ngày sau 16h30. Không bao giờ đưa URL webhook lên GitHub (file đã nằm trong .gitignore).
+
+## Giá cổ phiếu VN từ SSI FastConnect Data (trên máy của bạn)
+
+1. Lấy **ConsumerID** và **ConsumerSecret** trên iBoard SSI (mục FastConnect Data / API).
+2. Tạo file `co_phieu/ssi_key.txt`: dòng 1 là ConsumerID, dòng 2 là ConsumerSecret. File này nằm trong `.gitignore`,
+   không bao giờ lên GitHub. Đừng gửi key qua chat.
+3. Bấm đúp `co_phieu/thu_ssi.bat` để kiểm tra kết nối (in ra số phiên và giá cuối của FPT).
+4. Từ đó `run_web.bat`, `run.bat`, `chay_greenview.bat` lấy giá cổ phiếu VN từ SSI trước (khung ngày, và 1H/15m dựng
+   từ nến 1 phút ~3 tháng gần nhất); SSI lỗi thì tự dùng Vietcap → VNDirect như cũ (lỗi thì tạm bỏ qua SSI 10 phút).
+   Tắt SSI: đặt biến môi trường `STOCKPREDICT_KHONG_SSI=1`.
+
+Bản web online và GitHub Actions không có key nên vẫn dùng Vietcap/VNDirect.
