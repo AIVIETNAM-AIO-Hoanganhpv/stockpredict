@@ -1,16 +1,16 @@
-# Dự đoán xu hướng – 30/12/2026 00:19 (GMT+7)
+# Dự đoán xu hướng – 30/12/2026 16:14 (GMT+7)
 
 | Mã | Dự đoán | Điểm | Các khung | Giá | Cắt lỗ | Chốt lời |
 |---|---|---:|---|---:|---:|---:|
-| [VNINDEX](VNINDEX.html) | ▼ Giảm | -41 | M▼ W▼ D▼ | 1,572 | – | – |
-| [FPT](FPT.html) | ▼ Giảm | -50 | M▼ W▼ D▼ | 45,400 | – | – |
-| [HPG](HPG.html) | ▼ Giảm | -40 | M▼ W▼ D▼ | 18,250 | – | – |
-| [VCB](VCB.html) | ▼ Giảm | -44 | M▼ W▼ D▼ | 44,500 | – | – |
-| [SSI](SSI.html) | ▼ Giảm | -58 | M▼ W▼ D▼ | 16,650 | – | – |
-| [EURUSD](EURUSD.html) | ▼ Giảm | -36 | M▼ W▼ D▼ 4H■ 1H▼ 15m▼ | 1.06406 | 1.07247 | 1.06644 |
-| [GBPUSD](GBPUSD.html) | ▼ Giảm | -31 | M■ W▼ D▼ 4H▼ 1H▼ 15m▼ | 1.274 | 1.28131 | 1.27357 |
-| [USDJPY](USDJPY.html) | ▲ Tăng | +31 | M▲ W▲ D▲ 4H▲ 1H■ 15m■ | 162.71 | 162.48 | 164.39 |
-| [XAUUSD](XAUUSD.html) | ▼ Giảm | -41 | M▼ W▼ D▼ 4H■ 1H▼ 15m▼ | 3,570 | 3,645 | 3,550 |
-| [AAPL](AAPL.html) | ■ Đi ngang | +12 | M▲ W■ D■ | 342.82 | – | – |
+| [VNINDEX](VNINDEX.html) | ▼ Giảm | -42 | M▼ W▼ D▼ | 1,574 | – | – |
+| [FPT](FPT.html) | ▼ Giảm | -54 | M▼ W▼ D▼ | 44,600 | – | – |
+| [HPG](HPG.html) | ▼ Giảm | -39 | M▼ W▼ D▼ | 18,250 | – | – |
+| [VCB](VCB.html) | ▼ Giảm | -45 | M▼ W▼ D▼ | 44,350 | – | – |
+| [SSI](SSI.html) | ▼ Giảm | -59 | M▼ W▼ D▼ | 16,850 | – | – |
+| [EURUSD](EURUSD.html) | ▼ Giảm | -40 | M▼ W▼ D▼ 4H▼ 1H▼ 15m▼ | 1.06135 | 1.07245 | 1.06644 |
+| [GBPUSD](GBPUSD.html) | ▼ Giảm | -33 | M■ W▼ D▼ 4H▼ 1H▼ 15m▼ | 1.27149 | 1.28129 | 1.27357 |
+| [USDJPY](USDJPY.html) | ■ Đi ngang | +4 | M■ W▲ D▲ 4H■ 1H▼ 15m▼ | 162.44 | – | – |
+| [XAUUSD](XAUUSD.html) | ▼ Giảm | -34 | M▼ W▼ D▼ 4H▼ 1H■ 15m■ | 3,566 | 3,645 | 3,550 |
+| [AAPL](AAPL.html) | ■ Đi ngang | +12 | M▲ W■ D■ | 343.40 | – | – |
 
 > Công cụ chỉ hỗ trợ phân tích kỹ thuật, không phải lời khuyên đầu tư. Không có phương pháp nào dự đoán đúng 100%.
