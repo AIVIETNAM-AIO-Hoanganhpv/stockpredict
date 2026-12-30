@@ -1,11 +1,11 @@
 {
- "luc": "2026-12-30 14:20 UTC",
+ "luc": "2026-12-30 21:17 UTC",
  "ds": [
   {
    "ma": "EURUSD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 1.0611205101013184,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 1.0599957704544067,
    "trang_thai": "ĐANG SELL",
    "lenh": "SELL",
    "vao": 1.077702283859253,
@@ -29,21 +29,21 @@
     "Ngày": false,
     "ADX": false,
     "MA200": true,
-    "Tín hiệu": false
+    "Tín hiệu": true
    },
    "lenh_cuoi": {
     "lenh": "SELL",
     "vao_luc": "2026-12-11 18:00:00",
-    "ra_luc": "2026-12-30 13:00:00",
-    "pct": 1.48,
+    "ra_luc": "2026-12-30 20:00:00",
+    "pct": 1.58,
     "ly_do": "Đang mở"
    }
   },
   {
    "ma": "EURUSD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 1.060895323753357,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 1.05988347530365,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -154,8 +154,8 @@
   {
    "ma": "GBPUSD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 1.2715528011322021,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 1.269857406616211,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -166,7 +166,7 @@
    "rui_ro_usd": null,
    "canh_bao": "",
    "dk_buy": {
-    "1g": true,
+    "1g": false,
     "4g": false,
     "Ngày": false,
     "ADX": false,
@@ -174,12 +174,12 @@
     "Tín hiệu": false
    },
    "dk_sell": {
-    "1g": false,
+    "1g": true,
     "4g": true,
     "Ngày": false,
     "ADX": false,
     "MA200": true,
-    "Tín hiệu": false
+    "Tín hiệu": true
    },
    "lenh_cuoi": {
     "lenh": "SELL",
@@ -192,8 +192,8 @@
   {
    "ma": "GBPUSD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 1.2707449197769165,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 1.269857406616211,
    "trang_thai": "ĐANG SELL",
    "lenh": "SELL",
    "vao": 1.2908889055252075,
@@ -222,8 +222,8 @@
    "lenh_cuoi": {
     "lenh": "SELL",
     "vao_luc": "2026-12-11 00:00:00",
-    "ra_luc": "2026-12-30 08:00:00",
-    "pct": 1.5,
+    "ra_luc": "2026-12-30 16:00:00",
+    "pct": 1.57,
     "ly_do": "Đang mở"
    }
   },
@@ -298,8 +298,8 @@
   {
    "ma": "USDJPY",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 162.46800231933594,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 162.39100646972656,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -336,8 +336,8 @@
   {
    "ma": "USDJPY",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 162.46299743652344,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 162.39599609375,
    "trang_thai": "ĐANG BUY",
    "lenh": "BUY",
    "vao": 162.22999572753906,
@@ -366,8 +366,8 @@
    "lenh_cuoi": {
     "lenh": "BUY",
     "vao_luc": "2026-12-28 04:00:00",
-    "ra_luc": "2026-12-30 08:00:00",
-    "pct": 0.08,
+    "ra_luc": "2026-12-30 16:00:00",
+    "pct": 0.04,
     "ly_do": "Đang mở"
    }
   },
@@ -448,8 +448,8 @@
   {
    "ma": "USDCHF",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 0.8677600026130676,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 0.8689299821853638,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -460,7 +460,7 @@
    "rui_ro_usd": null,
    "canh_bao": "",
    "dk_buy": {
-    "1g": false,
+    "1g": true,
     "4g": true,
     "Ngày": false,
     "ADX": false,
@@ -468,7 +468,7 @@
     "Tín hiệu": false
    },
    "dk_sell": {
-    "1g": true,
+    "1g": false,
     "4g": false,
     "Ngày": true,
     "ADX": false,
@@ -486,8 +486,8 @@
   {
    "ma": "USDCHF",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 0.8685700297355652,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 0.8689500093460083,
    "trang_thai": "ĐANG BUY",
    "lenh": "BUY",
    "vao": 0.8633300065994263,
@@ -516,8 +516,8 @@
    "lenh_cuoi": {
     "lenh": "BUY",
     "vao_luc": "2026-12-14 04:00:00",
-    "ra_luc": "2026-12-30 08:00:00",
-    "pct": 0.55,
+    "ra_luc": "2026-12-30 16:00:00",
+    "pct": 0.59,
     "ly_do": "Đang mở"
    }
   },
@@ -598,8 +598,8 @@
   {
    "ma": "USDCAD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 1.4427000284194946,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 1.4427599906921387,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -636,8 +636,8 @@
   {
    "ma": "USDCAD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 1.4435100555419922,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 1.4431300163269043,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -736,8 +736,8 @@
   {
    "ma": "AUDUSD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 0.647794246673584,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 0.6472073197364807,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -761,7 +761,7 @@
     "Ngày": false,
     "ADX": false,
     "MA200": true,
-    "Tín hiệu": true
+    "Tín hiệu": false
    },
    "lenh_cuoi": {
     "lenh": "SELL",
@@ -774,8 +774,8 @@
   {
    "ma": "AUDUSD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 0.6481301784515381,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 0.6471235156059265,
    "trang_thai": "ĐANG SELL",
    "lenh": "SELL",
    "vao": 0.6657346487045288,
@@ -804,8 +804,8 @@
    "lenh_cuoi": {
     "lenh": "SELL",
     "vao_luc": "2026-11-20 00:00:00",
-    "ra_luc": "2026-12-30 08:00:00",
-    "pct": 2.58,
+    "ra_luc": "2026-12-30 16:00:00",
+    "pct": 2.74,
     "ly_do": "Đang mở"
    }
   },
@@ -880,8 +880,8 @@
   {
    "ma": "NZDUSD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 0.5359343886375427,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 0.5346450209617615,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -905,7 +905,7 @@
     "Ngày": false,
     "ADX": false,
     "MA200": true,
-    "Tín hiệu": false
+    "Tín hiệu": true
    },
    "lenh_cuoi": {
     "lenh": "SELL",
@@ -918,8 +918,8 @@
   {
    "ma": "NZDUSD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 0.5354465842247009,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 0.5347879528999329,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1024,8 +1024,8 @@
   {
    "ma": "XAUUSD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 3549.0,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 3533.10009765625,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1044,7 +1044,7 @@
     "Tín hiệu": false
    },
    "dk_sell": {
-    "1g": false,
+    "1g": true,
     "4g": true,
     "Ngày": true,
     "ADX": true,
@@ -1062,8 +1062,8 @@
   {
    "ma": "XAUUSD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 3544.300048828125,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 3531.89990234375,
    "trang_thai": "ĐANG SELL",
    "lenh": "SELL",
    "vao": 3554.800048828125,
@@ -1092,8 +1092,8 @@
    "lenh_cuoi": {
     "lenh": "SELL",
     "vao_luc": "2026-12-29 20:00:00",
-    "ra_luc": "2026-12-30 08:00:00",
-    "pct": 0.24,
+    "ra_luc": "2026-12-30 16:00:00",
+    "pct": 0.58,
     "ly_do": "Đang mở"
    }
   },
@@ -1174,8 +1174,8 @@
   {
    "ma": "BTCUSD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 48755.4296875,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 48245.66015625,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1186,7 +1186,7 @@
    "rui_ro_usd": null,
    "canh_bao": "",
    "dk_buy": {
-    "1g": true,
+    "1g": false,
     "4g": false,
     "Ngày": true,
     "ADX": false,
@@ -1194,12 +1194,12 @@
     "Tín hiệu": false
    },
    "dk_sell": {
-    "1g": false,
-    "4g": false,
+    "1g": true,
+    "4g": true,
     "Ngày": false,
     "ADX": false,
     "MA200": true,
-    "Tín hiệu": false
+    "Tín hiệu": true
    },
    "lenh_cuoi": {
     "lenh": "BUY",
@@ -1212,8 +1212,8 @@
   {
    "ma": "BTCUSD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 48624.98828125,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 48359.55078125,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1229,7 +1229,7 @@
     "Tuần": false,
     "ADX": false,
     "MA200": "False",
-    "Tín hiệu": true
+    "Tín hiệu": false
    },
    "dk_sell": {
     "4g": true,
@@ -1318,8 +1318,8 @@
   {
    "ma": "ETHUSD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 1578.7900390625,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 1556.300048828125,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1330,7 +1330,7 @@
    "rui_ro_usd": null,
    "canh_bao": "",
    "dk_buy": {
-    "1g": true,
+    "1g": false,
     "4g": true,
     "Ngày": true,
     "ADX": false,
@@ -1338,7 +1338,7 @@
     "Tín hiệu": false
    },
    "dk_sell": {
-    "1g": false,
+    "1g": true,
     "4g": false,
     "Ngày": false,
     "ADX": false,
@@ -1350,8 +1350,8 @@
   {
    "ma": "ETHUSD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 1577.9599609375,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 1559.1600341796875,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1367,7 +1367,7 @@
     "Tuần": false,
     "ADX": false,
     "MA200": "False",
-    "Tín hiệu": true
+    "Tín hiệu": false
    },
    "dk_sell": {
     "4g": false,
@@ -1456,8 +1456,8 @@
   {
    "ma": "BNBUSD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 460.010009765625,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 455.20001220703125,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1468,7 +1468,7 @@
    "rui_ro_usd": null,
    "canh_bao": "",
    "dk_buy": {
-    "1g": true,
+    "1g": false,
     "4g": false,
     "Ngày": true,
     "ADX": false,
@@ -1476,8 +1476,8 @@
     "Tín hiệu": false
    },
    "dk_sell": {
-    "1g": false,
-    "4g": true,
+    "1g": true,
+    "4g": false,
     "Ngày": false,
     "ADX": false,
     "MA200": true,
@@ -1494,8 +1494,8 @@
   {
    "ma": "BNBUSD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 460.6199951171875,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 454.92999267578125,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1511,10 +1511,10 @@
     "Tuần": false,
     "ADX": false,
     "MA200": "False",
-    "Tín hiệu": true
+    "Tín hiệu": false
    },
    "dk_sell": {
-    "4g": true,
+    "4g": false,
     "Ngày": false,
     "Tuần": true,
     "ADX": true,
@@ -1600,8 +1600,8 @@
   {
    "ma": "SOLUSD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 60.36000061035156,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 58.72999954223633,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1612,7 +1612,7 @@
    "rui_ro_usd": null,
    "canh_bao": "",
    "dk_buy": {
-    "1g": true,
+    "1g": false,
     "4g": true,
     "Ngày": true,
     "ADX": false,
@@ -1620,7 +1620,7 @@
     "Tín hiệu": false
    },
    "dk_sell": {
-    "1g": false,
+    "1g": true,
     "4g": false,
     "Ngày": false,
     "ADX": false,
@@ -1638,8 +1638,8 @@
   {
    "ma": "SOLUSD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 60.310001373291016,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 58.7599983215332,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1650,12 +1650,12 @@
    "rui_ro_usd": null,
    "canh_bao": "",
    "dk_buy": {
-    "4g": true,
+    "4g": false,
     "Ngày": true,
     "Tuần": false,
     "ADX": false,
     "MA200": "False",
-    "Tín hiệu": true
+    "Tín hiệu": false
    },
    "dk_sell": {
     "4g": false,
@@ -1744,8 +1744,8 @@
   {
    "ma": "XRPUSD",
    "khung": "1H",
-   "luc": "2026-12-30 13:00:00",
-   "gia": 0.7545999884605408,
+   "luc": "2026-12-30 20:00:00",
+   "gia": 0.7396000027656555,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
@@ -1756,7 +1756,7 @@
    "rui_ro_usd": null,
    "canh_bao": "",
    "dk_buy": {
-    "1g": true,
+    "1g": false,
     "4g": false,
     "Ngày": true,
     "ADX": false,
@@ -1764,7 +1764,7 @@
     "Tín hiệu": false
    },
    "dk_sell": {
-    "1g": false,
+    "1g": true,
     "4g": true,
     "Ngày": false,
     "ADX": true,
@@ -1782,8 +1782,8 @@
   {
    "ma": "XRPUSD",
    "khung": "4H",
-   "luc": "2026-12-30 08:00:00",
-   "gia": 0.7555000185966492,
+   "luc": "2026-12-30 16:00:00",
+   "gia": 0.7441999912261963,
    "trang_thai": "ĐỨNG NGOÀI",
    "lenh": null,
    "vao": null,
