@@ -289,13 +289,19 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
              hai_sto: bool = False, chi_macd_sto: bool = False, rui_ro_pct: float = 1.0, phi_pct: float = 0.03,
              von: float = 10_000, huong: str = "ca_hai", tp: str = "khong", muc_fibo: float | None = None,
              khung_tp: str = "lenh", tp_min_r: float = 1.0, ict_tim: int = 300, lon_ngoai: list | None = None,
-             ict_sd: float | None = 1.0, chot_phan: float = 0.0, tp1_r: float = 1.0) -> dict:
+             ict_sd: float | None = 1.0, chot_phan: float = 0.0, tp1_r: float = 1.0,
+             vao_kieu: str = "tin_hieu", ob_grade_min: int = 1, ob_han: int = 30, ob_tp1_r: float = 2.0,
+             ob_tp2_r: float = 4.0, ob_phan: float = 0.5, ob_thoat_tin_hieu: bool = False) -> dict:
     """Chạy chiến lược trên nến khung `khung` (df đã là khung đó). Trả về lệnh quá khứ + trạng thái HÔM NAY.
 
     tp: "khong" | "fibo" | "ict" (giống bot MT5 co_phieu/mt5/DongPhaADX.mq5); muc_fibo None = tự động
     ("hồi ít thì lên nhiều"); khung_tp "lenh" (khung đang chạy) | "lon" (khung lớn kế tiếp).
     ICT: thanh khoản mạnh (EQH, đỉnh/đáy kỳ trước) → đỉnh/đáy chưa bị quét → chiếu SD −ict_sd (None = tắt).
-    chot_phan (0..1): chốt phần đó ở TP1 = giá vào + tp1_r × R rồi dời SL về hoà vốn, phần còn lại tới TP cuối."""
+    chot_phan (0..1): chốt phần đó ở TP1 = giá vào + tp1_r × R rồi dời SL về hoà vốn, phần còn lại tới TP cuối.
+    vao_kieu "ob": khung lớn (2 khung trên) đồng pha + ADX + MA200 → chờ BOS ở khung lệnh → lệnh chờ ở mép Order Block,
+    SL ngoài OB, chốt ob_phan ở ob_tp1_r × R (dời SL hoà vốn), phần còn lại ở ob_tp2_r × R; huỷ sau ob_han nến.
+    Grade = 1 + quét thanh khoản + displacement (thân lớn có FVG) + lồng OB khung lớn + khung giờ 12–16 UTC (khung < D);
+    chỉ vào khi grade ≥ ob_grade_min. Kết quả mỗi lệnh có "grade"."""
     tf = KHUNG_GIAY[khung]
     k0 = THANG.index(tf)
     D = _bars(df)
@@ -368,6 +374,55 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
         st = max(st, D["c"][i] - 3 * atr[i]) if s > 0 else min(-st, D["c"][i] + 3 * atr[i])
         return st if (st < D["c"][i] if s > 0 else st > D["c"][i]) else None
 
+    def cong_ob(i, s_):
+        """Cổng xu hướng cho Order Block: 2 khung lớn đồng pha + ADX + MA200 ngày."""
+        B_ = L if s_ > 0 else Sh
+        return all(u[i] is True for u in B_["up_lon"]) and adx_ok(i, s_) and chung(i, s_)
+
+    than_tb = _sma(np.abs(D["c"] - D["o"]), 20)
+
+    def setup_ob(B_, i, s_):
+        """BOS ở nến i (không gian giá của phía lệnh) → Order Block + grade; None nếu không có."""
+        Q, k = B_["Q"], 3
+        p = next((p for p in range(i - k, max(k, i - 80) - 1, -1) if _la_dinh(Q, p, k, i)), None)
+        if p is None or not (Q["c"][i] > Q["h"][p] >= Q["c"][i - 1]):
+            return None                                     # chưa phá đỉnh gần nhất lần đầu
+        il = p + int(np.argmin(Q["l"][p:i + 1]))             # đáy của nhịp hồi trước cú bứt phá
+        ob = next((j for j in range(il, max(0, il - 10) - 1, -1) if Q["c"][j] < Q["o"][j]), None)
+        if ob is None:
+            return None
+        ob_h, ob_l = float(Q["h"][ob]), float(Q["l"][ob])
+        sl = ob_l - 0.1 * atr[i]
+        if not ob_h < Q["c"][i] or ob_h - sl <= 0:
+            return None
+        diem = []
+        # (1) quét thanh khoản: quanh đáy nhịp hồi có nến xuyên đáy cũ rồi đóng cửa quay lên
+        pl = next((q for q in range(il - k, max(k, il - 60) - 1, -1) if _la_day(Q, q, k, il)), None)
+        if pl is not None:
+            muc = Q["l"][pl]
+            if any(Q["l"][j] < muc < Q["c"][j] for j in range(max(0, il - 2), min(i, il + 2) + 1)):
+                diem.append("quét thanh khoản")
+        # (2) displacement: nến thân ≥ 1,5 lần trung bình và để lại FVG (đáy nến 3 > đỉnh nến 1)
+        lon_than = any(abs(Q["c"][j] - Q["o"][j]) >= 1.5 * than_tb[j] for j in range(il + 1, i + 1) if not math.isnan(than_tb[j]))
+        fvg = any(Q["l"][j + 1] > Q["h"][j - 1] for j in range(il + 1, i) if j - 1 >= 0)
+        if lon_than and fvg:
+            diem.append("displacement + FVG")
+        # (3) lồng trong Order Block khung lớn còn hiệu lực (chưa bị đóng cửa xuyên qua)
+        zl = chi_so_lon[i]
+        if zl is not None:
+            H = B_["lon0"]
+            for j in range(zl - 1, max(0, zl - 60) - 1, -1):
+                if H["c"][j] < H["o"][j] and any(H["c"][q] > H["h"][j] for q in range(j + 1, min(zl, j + 3) + 1)) \
+                        and not any(H["c"][q] < H["l"][j] for q in range(j + 1, zl + 1)) \
+                        and ob_l <= H["h"][j] and ob_h >= H["l"][j]:
+                    diem.append("lồng OB khung lớn")
+                    break
+        # (4) khung giờ 12–16 UTC (chỉ khung dưới ngày)
+        if tf < 86400 and 12 <= pd.Timestamp(D["t"][i], unit="s").hour < 16:
+            diem.append("khung giờ 12–16 UTC")
+        return {"s": s_, "Q": Q, "lim": ob_h, "sl": sl, "ob_l": ob_l, "het": i + ob_han, "grade": 1 + len(diem),
+                "diem": diem}
+
     phi = phi_pct / 100
     cash, pos, cho, lenh = von, None, None, []
     chi_so_lon = _theo_nen(n, lon[0], list(range(len(lon[0]["cuoi"]))))   # nến lớn đã đóng gần nhất tại từng nến
@@ -400,14 +455,32 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
         lenh.append({"lenh": "BUY" if pos["s"] > 0 else "SELL", "vao_luc": pd.to_datetime(D["t"][pos["ei"]], unit="s"),
                      "ra_luc": pd.to_datetime(D["t"][i], unit="s"), "gia_vao": pos["ep"], "gia_ra": px,
                      "cat_lo": pos.get("sl0", pos["stop"]), "chot_loi": pos.get("tp"), "pct": pos["s"] * (px / pos["ep"] - 1) * 100 - 2 * phi * 100,
-                     "pnl": pnl, "ly_do": why, "ei": pos["ei"], "xi": i, "phan": round(phan_goc, 6)})
+                     "pnl": pnl, "ly_do": why, "ei": pos["ei"], "xi": i, "phan": round(phan_goc, 6),
+                     "grade": pos.get("grade"), "diem": ", ".join(pos.get("diem") or [])})
         if phan >= 1.0:
             pos = None
         else:
             pos["q"] -= q
 
+    cho_ob = None                                           # lệnh chờ ở Order Block
     for i in range(n):
         o = D["o"][i]
+        if cho_ob and not pos:
+            sg, Qo = cho_ob["s"], cho_ob["Q"]
+            t1 = i - 1
+            if i > cho_ob["het"] or Qo["c"][t1] < cho_ob["ob_l"] or not cong_ob(t1, sg):
+                cho_ob = None                                   # hết hạn / giá đóng cửa xuyên OB / khung lớn hết đồng pha
+            elif Qo["l"][i] <= cho_ob["lim"]:
+                vaoQ = min(Qo["o"][i], cho_ob["lim"])
+                if vaoQ > cho_ob["sl"]:
+                    ruiQ = vaoQ - cho_ob["sl"]
+                    ep, stp = sg * vaoQ, sg * cho_ob["sl"]
+                    q0 = cash * rui_ro_pct / 100 / ruiQ
+                    pos = {"s": sg, "ep": ep, "q": q0, "q0": q0, "stop": stp, "sl0": stp, "ei": i,
+                           "tp": sg * (vaoQ + ob_tp2_r * ruiQ), "ten_tp": f"Chốt {ob_tp2_r:g}R",
+                           "tp1": sg * (vaoQ + ob_tp1_r * ruiQ) if ob_phan > 0 else None, "phan1": ob_phan,
+                           "grade": cho_ob["grade"], "diem": cho_ob["diem"]}
+                cho_ob = None
         if cho and cho["k"] == "dong" and pos:
             dong(i, o, cho["why"])
         elif cho and cho["k"] == "mo" and not pos and (o > cho["stop"] if cho["s"] > 0 else o < cho["stop"]):
@@ -423,19 +496,32 @@ def mo_phong(df: pd.DataFrame, khung: str, adx_min: float = 25, loc_ma200: bool 
             if pos.get("tp") and (pos["tp"] - pos["tp1"]) * pos["s"] <= 0:
                 pos["tp1"] = None                      # TP cuối gần hơn TP1 → bỏ chốt từng phần
             else:
-                dong(i, max(o, pos["tp1"]) if pos["s"] > 0 else min(o, pos["tp1"]), f"Chốt {chot_phan:.0%} (TP1)",
-                     phan=chot_phan)
+                f1 = pos.get("phan1", chot_phan)
+                dong(i, max(o, pos["tp1"]) if pos["s"] > 0 else min(o, pos["tp1"]), f"Chốt {f1:.0%} (TP1)",
+                     phan=f1)
                 pos["tp1"] = None
                 pos["stop"] = max(pos["stop"], pos["ep"]) if pos["s"] > 0 else min(pos["stop"], pos["ep"])   # hoà vốn
         if pos and pos.get("tp") and (D["h"][i] >= pos["tp"] if pos["s"] > 0 else D["l"][i] <= pos["tp"]):
             dong(i, max(o, pos["tp"]) if pos["s"] > 0 else min(o, pos["tp"]),
-                 "Chốt lời " + ("Fibo" if tp == "fibo" else f"ICT ({pos.get('loai_tp')})"))
+                 pos.get("ten_tp") or ("Chốt lời " + ("Fibo" if tp == "fibo" else f"ICT ({pos.get('loai_tp')})")))
         if i < n - 1 and i > 30:
             if pos:
-                if (L if pos["s"] > 0 else Sh)["ban"][i]:
+                if vao_kieu == "ob" and not ob_thoat_tin_hieu:
+                    pass                                        # Order Block: chỉ thoát bằng SL / TP1 / TP2
+                elif (L if pos["s"] > 0 else Sh)["ban"][i]:
                     cho = {"k": "dong", "why": "Tín hiệu ngược khung lớn"}
                 elif not chung(i, pos["s"]):
                     cho = {"k": "dong", "why": "Xu hướng chung đảo"}
+            elif vao_kieu == "ob":
+                for s_, B_ in ((1, L), (-1, Sh)):
+                    if (s_ > 0 and huong == "sell") or (s_ < 0 and huong == "buy"):
+                        continue
+                    if not cong_ob(i, s_):
+                        continue
+                    st = setup_ob(B_, i, s_)
+                    if st and st["grade"] >= ob_grade_min:
+                        cho_ob = st
+                        break
             else:
                 for s, B_ in ((1, L), (-1, Sh)):
                     if (s > 0 and huong == "sell") or (s < 0 and huong == "buy"):

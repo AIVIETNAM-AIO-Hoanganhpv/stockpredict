@@ -129,7 +129,8 @@ def bao_cao(df, ma, khung, kq, tk, von, ra: Path, ten_tp: str) -> Path:
     plt.close(fig)
     bang = pd.DataFrame([{"Lệnh": x["lenh"], "Vào lúc": x["vao_luc"], "Giá vào": x["gia_vao"], "SL": x["cat_lo"],
                           "TP": x.get("chot_loi"), "Ra lúc": x["ra_luc"], "Giá ra": x["gia_ra"], "Lý do": x["ly_do"],
-                          "%": round(x["pct"], 2), "Lãi/lỗ ($)": round(x["pnl"], 2)} for x in kq["lenh"]])
+                          "%": round(x["pct"], 2), "Lãi/lỗ ($)": round(x["pnl"], 2), "Grade": x.get("grade"),
+                          "Điểm cộng": x.get("diem", "")} for x in kq["lenh"]])
     with pd.ExcelWriter(ra / f"{ma}_{khung}.xlsx") as w:
         pd.DataFrame([tk]).T.rename(columns={0: "Giá trị"}).to_excel(w, sheet_name="Tổng quan")
         bang.to_excel(w, sheet_name="Danh sách lệnh", index=False)
@@ -167,8 +168,11 @@ if __name__ == "__main__":
     ap.add_argument("--khung-tp", choices=["lenh", "lon"], default="lenh")
     ap.add_argument("--ra", default="ket_qua_backtest")
     ap.add_argument("--file-lon", nargs="*", help="file khung lớn kế tiếp (và khung lớn nữa) nếu có lịch sử dài hơn")
+    ap.add_argument("--vao", choices=["tin_hieu", "ob"], default="tin_hieu", help="ob = vào lệnh chờ ở Order Block")
+    ap.add_argument("--grade-min", type=int, default=1, help="Order Block: grade tối thiểu (1–5)")
     a = ap.parse_args()
-    kq, tk, f = chay(a.file, a.ma, a.khung, a.tp, a.ra, file_lon=a.file_lon, khung_tp=a.khung_tp)
+    kq, tk, f = chay(a.file, a.ma, a.khung, a.tp, a.ra, file_lon=a.file_lon, khung_tp=a.khung_tp,
+                     vao_kieu=a.vao, ob_grade_min=a.grade_min)
     for k, v in tk.items():
         print(f"{k}: {v}")
     print("Báo cáo:", f)

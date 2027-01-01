@@ -180,3 +180,19 @@ def test_chot_tung_phan():
         assert x["phan"] == 0.5
     tong = sum(x["phan"] for x in kq["lenh"] if x["ei"] == phan[0]["ei"]) if phan else 1.0
     assert tong == pytest.approx(1.0)
+
+
+def test_order_block_grade():
+    """Vào lệnh chờ ở Order Block: SL ngoài OB, chốt 50% ở 2R rồi hoà vốn, phần còn lại ở 4R; mỗi lệnh có grade."""
+    df = _gia(n=2400, seed=4, freq="1h")
+    kq = FL.mo_phong(df, "1H", vao_kieu="ob", adx_min=0, loc_ma200=False)
+    assert kq["lenh"], "dữ liệu thử phải có lệnh Order Block"
+    for x in kq["lenh"]:
+        assert 1 <= x["grade"] <= 5
+        r = abs(x["gia_vao"] - x["cat_lo"])
+        if "TP1" in x["ly_do"]:                      # chốt ở 2R (giá mở nhảy qua thì còn tốt hơn)
+            assert abs(x["gia_ra"] - x["gia_vao"]) >= 2 * r * (1 - 1e-9) and x["phan"] == 0.5
+        if x["ly_do"] == "Chốt 4R":
+            assert abs(x["gia_ra"] - x["gia_vao"]) >= 4 * r * (1 - 1e-9)
+    cao = FL.mo_phong(df, "1H", vao_kieu="ob", adx_min=0, loc_ma200=False, ob_grade_min=3)
+    assert all(x["grade"] >= 3 for x in cao["lenh"])

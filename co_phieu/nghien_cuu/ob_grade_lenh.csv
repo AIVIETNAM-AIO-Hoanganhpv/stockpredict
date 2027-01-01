@@ -1,0 +1,137 @@
+ma,khung,kieu,grade,R,lenh,vao,ly_do,diem
+NAS100,W,Tín hiệu cũ (không TP),,-0.11493339670004224,BUY,2025-09-22 00:00,Xu hướng chung đảo,
+NAS100,W,Tín hiệu cũ (không TP),,-0.2864679019777904,BUY,2026-05-04 00:00,Xu hướng chung đảo,
+NAS100,W,Order Block,2.0,1.0,BUY,2024-08-05 00:00,Chốt 50% (TP1) / Cắt lỗ,displacement + FVG
+NAS100,W,Order Block,1.0,-1.0,BUY,2026-10-12 00:00,Cắt lỗ,
+XAUUSD,4H,Tín hiệu cũ (không TP),,-0.42292906103342864,SELL,2026-12-29 20:00,Đang mở,
+XAUUSD,4H,Order Block,4.0,-1.0,SELL,2026-11-25 20:00,Cắt lỗ,"displacement + FVG, lồng OB khung lớn, khung giờ 12–16 UTC"
+XAUUSD,1H,Tín hiệu cũ (không TP),,-1.0,BUY,2026-11-09 21:00,Cắt lỗ,
+XAUUSD,1H,Tín hiệu cũ (không TP),,2.6686564982213343,SELL,2026-11-19 15:00,Tín hiệu ngược khung lớn,
+XAUUSD,1H,Tín hiệu cũ (không TP),,-1.0,SELL,2026-11-25 15:00,Cắt lỗ,
+XAUUSD,1H,Tín hiệu cũ (không TP),,-1.0,SELL,2026-12-23 05:00,Cắt lỗ,
+XAUUSD,1H,Order Block,3.0,-1.0,BUY,2026-11-10 00:00,Cắt lỗ,"quét thanh khoản, lồng OB khung lớn"
+XAUUSD,1H,Order Block,2.0,-1.0,SELL,2026-11-18 13:00,Cắt lỗ,khung giờ 12–16 UTC
+XAUUSD,1H,Order Block,1.0,3.0,SELL,2026-11-18 18:00,Chốt 50% (TP1) / Chốt 4R,
+XAUUSD,1H,Order Block,1.0,1.0,SELL,2026-11-25 08:00,Chốt 50% (TP1) / Cắt lỗ,
+XAUUSD,1H,Order Block,3.0,-1.0,SELL,2026-12-23 17:00,Cắt lỗ,"quét thanh khoản, khung giờ 12–16 UTC"
+XAUUSD,1H,Order Block,4.0,1.3004448542312694,SELL,2026-12-31 02:00,Chốt 50% (TP1) / Cắt lỗ,"quét thanh khoản, displacement + FVG, lồng OB khung lớn"
+XAUUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2020-02-19 00:00,Cắt lỗ,
+XAUUSD,D,Tín hiệu cũ (không TP),,-0.8049547449332504,BUY,2020-06-01 00:00,Tín hiệu ngược khung lớn,
+XAUUSD,D,Tín hiệu cũ (không TP),,3.4764093725288476,BUY,2020-06-17 00:00,Tín hiệu ngược khung lớn,
+XAUUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2023-05-05 00:00,Cắt lỗ,
+XAUUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2023-06-07 00:00,Cắt lỗ,
+XAUUSD,D,Tín hiệu cũ (không TP),,6.259701839437297,BUY,2024-09-16 00:00,Tín hiệu ngược khung lớn,
+XAUUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2025-06-16 00:00,Cắt lỗ,
+XAUUSD,D,Tín hiệu cũ (không TP),,2.874472734376457,BUY,2025-10-02 00:00,Xu hướng chung đảo,
+XAUUSD,D,Order Block,2.0,1.001960615386577,BUY,2020-02-28 00:00,Chốt 50% (TP1) / Cắt lỗ,displacement + FVG
+XAUUSD,D,Order Block,1.0,3.0,BUY,2020-07-01 00:00,Chốt 50% (TP1) / Chốt 4R,
+XAUUSD,D,Order Block,2.0,-1.0,BUY,2023-05-05 00:00,Cắt lỗ,lồng OB khung lớn
+XAUUSD,D,Order Block,3.0,-1.0,BUY,2023-06-02 00:00,Cắt lỗ,"quét thanh khoản, lồng OB khung lớn"
+XAUUSD,D,Order Block,4.0,3.0,BUY,2024-05-23 00:00,Chốt 50% (TP1) / Chốt 4R,"quét thanh khoản, displacement + FVG, lồng OB khung lớn"
+XAUUSD,D,Order Block,1.0,-1.0,BUY,2024-10-31 00:00,Cắt lỗ,
+XAUUSD,D,Order Block,2.0,-1.0,BUY,2025-04-04 00:00,Cắt lỗ,displacement + FVG
+XAUUSD,D,Order Block,2.0,1.0,BUY,2025-06-09 00:00,Chốt 50% (TP1) / Cắt lỗ,lồng OB khung lớn
+XAUUSD,D,Order Block,1.0,3.0,BUY,2025-09-17 00:00,Chốt 50% (TP1) / Chốt 4R,
+EURUSD,4H,Tín hiệu cũ (không TP),,-1.0,SELL,2026-10-14 16:00,Cắt lỗ,
+EURUSD,4H,Tín hiệu cũ (không TP),,-1.0,SELL,2026-11-23 16:00,Cắt lỗ,
+EURUSD,4H,Tín hiệu cũ (không TP),,1.2794523198993661,SELL,2026-11-27 20:00,Tín hiệu ngược khung lớn,
+EURUSD,4H,Tín hiệu cũ (không TP),,-1.0,SELL,2026-12-11 00:00,Cắt lỗ,
+EURUSD,4H,Tín hiệu cũ (không TP),,0.7865229986993023,SELL,2026-12-14 08:00,Tín hiệu ngược khung lớn,
+EURUSD,4H,Order Block,3.0,3.0,SELL,2026-10-14 00:00,Chốt 50% (TP1) / Chốt 4R,"displacement + FVG, lồng OB khung lớn"
+EURUSD,4H,Order Block,2.0,1.0,SELL,2026-11-19 08:00,Chốt 50% (TP1) / Cắt lỗ,displacement + FVG
+EURUSD,4H,Order Block,4.0,3.0,SELL,2026-11-24 12:00,Chốt 50% (TP1) / Chốt 4R,"quét thanh khoản, displacement + FVG, khung giờ 12–16 UTC"
+EURUSD,4H,Order Block,3.0,3.0,SELL,2026-12-24 00:00,Chốt 50% (TP1) / Chốt 4R,"displacement + FVG, khung giờ 12–16 UTC"
+EURUSD,1H,Tín hiệu cũ (không TP),,1.3758299474277256,SELL,2026-12-01 16:00,Tín hiệu ngược khung lớn,
+EURUSD,1H,Tín hiệu cũ (không TP),,5.014604812752246,SELL,2026-12-11 18:00,Đang mở,
+EURUSD,1H,Order Block,3.0,-1.0,SELL,2026-11-20 12:00,Cắt lỗ,"displacement + FVG, lồng OB khung lớn"
+EURUSD,1H,Order Block,1.0,-1.0,SELL,2026-12-02 02:00,Cắt lỗ,
+EURUSD,1H,Order Block,2.0,1.0,SELL,2026-12-02 14:00,Chốt 50% (TP1) / Cắt lỗ,khung giờ 12–16 UTC
+EURUSD,1H,Order Block,1.0,-1.0,SELL,2026-12-15 03:00,Cắt lỗ,
+EURUSD,1H,Order Block,2.0,-1.0,SELL,2026-12-31 09:00,Cắt lỗ,lồng OB khung lớn
+EURUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2020-09-01 00:00,Cắt lỗ,
+EURUSD,D,Tín hiệu cũ (không TP),,0.2812570870331281,BUY,2020-12-21 00:00,Tín hiệu ngược khung lớn,
+EURUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2021-02-26 00:00,Cắt lỗ,
+EURUSD,D,Order Block,2.0,-1.0,BUY,2020-08-20 00:00,Cắt lỗ,displacement + FVG
+EURUSD,D,Order Block,2.0,1.0,BUY,2021-01-01 00:00,Chốt 50% (TP1) / Cắt lỗ,displacement + FVG
+EURUSD,D,Order Block,2.0,-1.0,BUY,2021-02-26 00:00,Cắt lỗ,displacement + FVG
+GBPUSD,4H,Tín hiệu cũ (không TP),,-1.0,SELL,2026-11-23 16:00,Cắt lỗ,
+GBPUSD,4H,Tín hiệu cũ (không TP),,1.7361587751085938,SELL,2026-11-30 04:00,Tín hiệu ngược khung lớn,
+GBPUSD,4H,Tín hiệu cũ (không TP),,2.6371583460687753,SELL,2026-12-11 00:00,Đang mở,
+GBPUSD,4H,Order Block,3.0,3.0,SELL,2026-11-24 12:00,Chốt 50% (TP1) / Chốt 4R,"quét thanh khoản, khung giờ 12–16 UTC"
+GBPUSD,4H,Order Block,2.0,-1.0,SELL,2026-12-04 12:00,Cắt lỗ,displacement + FVG
+GBPUSD,4H,Order Block,1.0,-1.0,SELL,2026-12-22 08:00,Cắt lỗ,
+GBPUSD,4H,Order Block,4.0,-1.0,SELL,2026-12-24 12:00,Cắt lỗ,"quét thanh khoản, displacement + FVG, khung giờ 12–16 UTC"
+GBPUSD,1H,Tín hiệu cũ (không TP),,-1.0,SELL,2026-11-19 03:00,Cắt lỗ,
+GBPUSD,1H,Tín hiệu cũ (không TP),,0.02670965506239789,SELL,2026-11-19 18:00,Tín hiệu ngược khung lớn,
+GBPUSD,1H,Tín hiệu cũ (không TP),,-0.714177024374539,SELL,2026-11-20 21:00,Tín hiệu ngược khung lớn,
+GBPUSD,1H,Order Block,1.0,-1.0,SELL,2026-11-19 06:00,Cắt lỗ,
+GBPUSD,1H,Order Block,4.0,-1.0,SELL,2026-11-23 02:00,Cắt lỗ,"quét thanh khoản, displacement + FVG, lồng OB khung lớn"
+GBPUSD,1H,Order Block,1.0,1.0,SELL,2026-12-04 01:00,Chốt 50% (TP1) / Cắt lỗ,
+GBPUSD,1H,Order Block,1.0,1.6878089594675434,SELL,2026-12-15 03:00,Chốt 50% (TP1) / Cắt lỗ,
+GBPUSD,1H,Order Block,2.0,-1.0,SELL,2026-12-17 00:00,Cắt lỗ,displacement + FVG
+GBPUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2020-02-04 00:00,Cắt lỗ,
+GBPUSD,D,Tín hiệu cũ (không TP),,4.268236342785088,SELL,2022-08-10 00:00,Tín hiệu ngược khung lớn,
+GBPUSD,D,Order Block,1.0,-1.0,SELL,2019-08-16 00:00,Cắt lỗ,
+GBPUSD,D,Order Block,1.0,-1.0,SELL,2022-05-17 00:00,Cắt lỗ,
+GBPUSD,D,Order Block,2.0,3.0,SELL,2022-07-28 00:00,Chốt 50% (TP1) / Chốt 4R,displacement + FVG
+GBPUSD,D,Order Block,2.0,1.0,SELL,2022-10-26 00:00,Chốt 50% (TP1) / Cắt lỗ,displacement + FVG
+USDJPY,4H,Tín hiệu cũ (không TP),,-1.0,BUY,2026-12-17 08:00,Cắt lỗ,
+USDJPY,4H,Tín hiệu cũ (không TP),,0.9760088238365561,BUY,2026-12-28 04:00,Đang mở,
+USDJPY,4H,Order Block,2.0,-1.0,BUY,2026-12-17 00:00,Cắt lỗ,lồng OB khung lớn
+USDJPY,4H,Order Block,2.0,0.1406683999952387,BUY,2026-12-31 20:00,Đang mở,displacement + FVG
+USDJPY,1H,Tín hiệu cũ (không TP),,-1.0,BUY,2026-11-12 16:00,Cắt lỗ,
+USDJPY,1H,Tín hiệu cũ (không TP),,0.4562967908063516,BUY,2026-12-16 05:00,Tín hiệu ngược khung lớn,
+USDJPY,1H,Order Block,4.0,-1.0,BUY,2026-12-15 17:00,Cắt lỗ,"displacement + FVG, lồng OB khung lớn, khung giờ 12–16 UTC"
+USDJPY,D,Tín hiệu cũ (không TP),,-1.0,SELL,2021-01-01 00:00,Cắt lỗ,
+USDJPY,D,Tín hiệu cũ (không TP),,10.833007904829634,BUY,2021-05-05 00:00,Tín hiệu ngược khung lớn,
+USDJPY,D,Tín hiệu cũ (không TP),,-1.0,BUY,2026-01-06 00:00,Cắt lỗ,
+USDJPY,D,Tín hiệu cũ (không TP),,-1.0,BUY,2026-03-31 00:00,Cắt lỗ,
+USDJPY,D,Order Block,4.0,-1.0,SELL,2021-01-07 00:00,Cắt lỗ,"quét thanh khoản, displacement + FVG, lồng OB khung lớn"
+USDJPY,D,Order Block,2.0,-1.0,SELL,2021-01-25 00:00,Cắt lỗ,lồng OB khung lớn
+USDJPY,D,Order Block,2.0,-1.0,BUY,2021-06-07 00:00,Cắt lỗ,lồng OB khung lớn
+USDJPY,D,Order Block,2.0,-1.0,BUY,2021-06-25 00:00,Cắt lỗ,displacement + FVG
+USDJPY,D,Order Block,3.0,-1.0,BUY,2021-11-18 00:00,Cắt lỗ,"quét thanh khoản, displacement + FVG"
+USDJPY,D,Order Block,1.0,-1.0,BUY,2021-11-26 00:00,Cắt lỗ,
+USDJPY,D,Order Block,1.0,-1.0,BUY,2021-12-17 00:00,Cắt lỗ,
+USDJPY,D,Order Block,4.0,3.0,BUY,2022-01-14 00:00,Chốt 50% (TP1) / Chốt 4R,"quét thanh khoản, displacement + FVG, lồng OB khung lớn"
+USDJPY,D,Order Block,2.0,-1.0,BUY,2026-03-31 00:00,Cắt lỗ,displacement + FVG
+USDJPY,D,Order Block,2.0,-1.0,BUY,2026-04-27 00:00,Cắt lỗ,quét thanh khoản
+AUDUSD,4H,Tín hiệu cũ (không TP),,2.8835917816246472,SELL,2026-11-20 00:00,Đang mở,
+AUDUSD,4H,Order Block,2.0,1.006376577614934,SELL,2026-11-25 16:00,Chốt 50% (TP1) / Cắt lỗ,quét thanh khoản
+AUDUSD,1H,Tín hiệu cũ (không TP),,0.3847584183154653,SELL,2026-11-12 15:00,Tín hiệu ngược khung lớn,
+AUDUSD,1H,Tín hiệu cũ (không TP),,5.666426375028805,SELL,2026-11-13 13:00,Tín hiệu ngược khung lớn,
+AUDUSD,1H,Tín hiệu cũ (không TP),,0.9791269824092226,SELL,2026-12-16 06:00,Tín hiệu ngược khung lớn,
+AUDUSD,1H,Order Block,1.0,3.0,SELL,2026-11-12 03:00,Chốt 50% (TP1) / Chốt 4R,
+AUDUSD,1H,Order Block,1.0,-1.0,SELL,2026-11-13 01:00,Cắt lỗ,
+AUDUSD,1H,Order Block,3.0,3.0,SELL,2026-11-13 13:00,Chốt 50% (TP1) / Chốt 4R,"lồng OB khung lớn, khung giờ 12–16 UTC"
+AUDUSD,1H,Order Block,1.0,-1.0,SELL,2026-11-19 22:00,Cắt lỗ,
+AUDUSD,1H,Order Block,1.0,-1.0,SELL,2026-12-15 05:00,Cắt lỗ,
+AUDUSD,1H,Order Block,4.0,3.0,SELL,2026-12-15 14:00,Chốt 50% (TP1) / Chốt 4R,"quét thanh khoản, displacement + FVG, khung giờ 12–16 UTC"
+AUDUSD,1H,Order Block,1.0,-1.0,BUY,2026-12-23 01:00,Cắt lỗ,
+AUDUSD,D,Tín hiệu cũ (không TP),,0.45360939541513245,BUY,2020-08-10 00:00,Tín hiệu ngược khung lớn,
+AUDUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2020-09-01 00:00,Cắt lỗ,
+AUDUSD,D,Order Block,1.0,-1.0,BUY,2020-08-03 00:00,Cắt lỗ,
+AUDUSD,D,Order Block,2.0,1.0,BUY,2020-08-07 00:00,Chốt 50% (TP1) / Cắt lỗ,displacement + FVG
+AUDUSD,D,Order Block,2.0,1.0,BUY,2021-01-28 00:00,Chốt 50% (TP1) / Cắt lỗ,displacement + FVG
+BTCUSD,1H,Tín hiệu cũ (không TP),,-1.0,BUY,2026-12-25 02:00,Cắt lỗ,
+BTCUSD,1H,Order Block,2.0,1.0,BUY,2026-12-26 10:00,Chốt 50% (TP1) / Cắt lỗ,displacement + FVG
+BTCUSD,D,Tín hiệu cũ (không TP),,30.04589362209532,BUY,2020-11-05 00:00,Tín hiệu ngược khung lớn,
+BTCUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2021-08-23 00:00,Cắt lỗ,
+BTCUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2021-11-09 00:00,Cắt lỗ,
+BTCUSD,D,Tín hiệu cũ (không TP),,11.808388179559856,BUY,2023-11-21 00:00,Tín hiệu ngược khung lớn,
+BTCUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2024-12-12 00:00,Cắt lỗ,
+BTCUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2025-01-06 00:00,Cắt lỗ,
+BTCUSD,D,Tín hiệu cũ (không TP),,-1.0,BUY,2025-01-18 00:00,Cắt lỗ,
+BTCUSD,D,Tín hiệu cũ (không TP),,1.210941456460019,BUY,2025-06-28 00:00,Tín hiệu ngược khung lớn,
+BTCUSD,D,Tín hiệu cũ (không TP),,-0.8401476871664985,SELL,2026-12-16 00:00,Đang mở,
+BTCUSD,D,Order Block,2.0,3.0,BUY,2020-12-01 00:00,Chốt 50% (TP1) / Chốt 4R,displacement + FVG
+BTCUSD,D,Order Block,2.0,1.0,BUY,2021-02-07 00:00,Chốt 50% (TP1) / Cắt lỗ,displacement + FVG
+BTCUSD,D,Order Block,2.0,-1.0,BUY,2021-08-26 00:00,Cắt lỗ,displacement + FVG
+BTCUSD,D,Order Block,2.0,-1.0,BUY,2021-11-12 00:00,Cắt lỗ,displacement + FVG
+BTCUSD,D,Order Block,1.0,-1.0,BUY,2024-01-03 00:00,Cắt lỗ,
+BTCUSD,D,Order Block,3.0,-1.0,BUY,2024-01-09 00:00,Cắt lỗ,"quét thanh khoản, lồng OB khung lớn"
+BTCUSD,D,Order Block,3.0,-1.0,BUY,2024-12-16 00:00,Cắt lỗ,"displacement + FVG, lồng OB khung lớn"
+BTCUSD,D,Order Block,4.0,-1.0,BUY,2025-01-08 00:00,Cắt lỗ,"quét thanh khoản, displacement + FVG, lồng OB khung lớn"
+BTCUSD,D,Order Block,4.0,-1.0,BUY,2025-02-03 00:00,Cắt lỗ,"quét thanh khoản, displacement + FVG, lồng OB khung lớn"
+BTCUSD,D,Order Block,2.0,-1.0,BUY,2025-06-12 00:00,Cắt lỗ,quét thanh khoản
+BTCUSD,D,Order Block,3.0,-1.0,BUY,2025-08-19 00:00,Cắt lỗ,"quét thanh khoản, displacement + FVG"
